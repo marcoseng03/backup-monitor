@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String   @default("Administrador")
+  createdAt    DateTime @default(now())
+}
+
+model License {
+  id             String    @id @default(cuid())
+  licenseKey     String    @unique
+  publicId       String    @unique // ID curto mostrado ao cliente (ex: ABC123DEF456)
+  customerName   String
+  customerEmail  String?
+  note           String?
+  days           Int       @default(365) // 0 = indeterminado
+  expiresAt      DateTime
+  status         String    @default("issued") // issued | active | revoked | expired
+  maxMachines    Int       @default(1)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  activations    Activation[]
+  clients        Client[]
+}
+
+model Activation {
+  id          String   @id @default(cuid())
+  licenseId   String
+  machineId   String
+  machineName String?
+  activatedAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  active      Boolean  @default(true)
+  license     License  @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@unique([licenseId, machineId])
+  @@index([machineId])
+}
+
+model Client {
+  id              String   @id @default(cuid())
+  clientCode      String   @unique // token do agente
+  displayName     String
+  licenseId       String?
+  machineId       String?
+  machineName     String?
+  lastSeenAt      DateTime?
+  lastBackupAt    DateTime?
+  lastBackupOk    Boolean?
+  lastBackupMsg   String?
+  diskFreeGb      Float?
+  diskTotalGb     Float?
+  diskPath        String?
+  configJson      String?  // resumo da configuracao
+  sourcesCount    Int      @default(0)
+  databasesCount  Int      @default(0)
+  destination     String?
+  retention       Int?
+  online          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  license         License? @relation(fields: [licenseId], references: [id])
+  events          BackupEvent[]
+
+  @@index([lastSeenAt])
+}
+
+model BackupEvent {
+  id        String   @id @default(cuid())
+  clientId  String
+  success   Boolean
+  message   String?
+  zipName   String?
+  sizeMb    Float?
+  removed   Int?
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, createdAt])
+}
