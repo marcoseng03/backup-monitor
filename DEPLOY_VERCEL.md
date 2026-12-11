@@ -90,3 +90,69 @@ git push -u origin main
 ```
 
 Depois: Vercel → Import → esse repositorio → Deploy.
+
+## Erro interno no login apos deploy
+
+### Causa mais comum
+As variaveis `ADMIN_EMAIL` e `ADMIN_PASSWORD` **nao criam** o usuario no banco.
+Elas so sao usadas pelo comando local `npm run db:seed`.
+No Vercel o banco nasce **vazio** → login da erro.
+
+### Passo A — Variaveis no Vercel
+Project → Settings → Environment Variables:
+
+| Nome | Obrigatorio |
+|------|-------------|
+| `DATABASE_URL` | Sim (Prisma Postgres / Neon) |
+| `AUTH_SECRET` | Sim (string longa, ex: openssl rand -base64 32) |
+| `LICENSE_SECRET` | Sim (igual ao app desktop) |
+| `SETUP_SECRET` | Sim (segredo so seu, para criar o 1o admin) |
+
+Depois de alterar variaveis: **Redeploy**.
+
+### Passo B — Criar tabelas
+No seu PC, com a **mesma** DATABASE_URL de producao no arquivo `.env`:
+
+```powershell
+cd BackupMonitor
+npm install
+npx prisma db push
+```
+
+### Passo C — Criar o admin (uma vez)
+PowerShell:
+
+```powershell
+$headers = @{
+  "Content-Type" = "application/json"
+  "x-setup-secret" = "SEU_SETUP_SECRET"
+}
+$body = @{
+  email = "admin@suaempresa.com"
+  password = "SenhaForte!2026Abc"
+  name = "Administrador"
+} | ConvertTo-Json
+
+Invoke-RestMethod -Method POST -Uri "https://SEU-PROJETO.vercel.app/api/setup" -Headers $headers -Body $body
+```
+
+Ou com curl:
+
+```bash
+curl -X POST "https://SEU-PROJETO.vercel.app/api/setup" \
+  -H "Content-Type: application/json" \
+  -H "x-setup-secret: SEU_SETUP_SECRET" \
+  -d "{\"email\":\"admin@suaempresa.com\",\"password\":\"SenhaForte!2026Abc\",\"name\":\"Administrador\"}"
+```
+
+Senha minima: 12 caracteres, maiuscula, minuscula, numero e especial.
+
+### Passo D — Diagnosticar banco
+```powershell
+Invoke-RestMethod -Method GET -Uri "https://SEU-PROJETO.vercel.app/api/setup" -Headers @{ "x-setup-secret" = "SEU_SETUP_SECRET" }
+```
+
+Deve retornar `"database":"connected"` e `"adminCount":1`.
+
+### Depois
+Abra o site e faca login com o e-mail/senha do setup.
