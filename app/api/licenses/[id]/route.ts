@@ -97,3 +97,19 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!license) return NextResponse.json({ error: "Nao encontrada" }, { status: 404 });
   return NextResponse.json({ license });
 }
+
+export async function DELETE(_req: Request, { params }: Ctx) {
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+
+  const license = await prisma.license.findUnique({ where: { id: params.id } });
+  if (!license) return NextResponse.json({ error: "Licenca nao encontrada" }, { status: 404 });
+
+  // Desvincula clientes antes de apagar
+  await prisma.client.updateMany({
+    where: { licenseId: params.id },
+    data: { licenseId: null },
+  });
+  await prisma.license.delete({ where: { id: params.id } });
+  return NextResponse.json({ ok: true });
+}

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { isOnline, diskAlert } from "@/lib/agent-auth";
+import { formatBR } from "@/lib/time";
+import { BackupFilesPanel } from "./backup-files-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +12,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
     where: { id: params.id },
     include: {
       license: true,
-      events: { orderBy: { createdAt: "desc" }, take: 30 },
+      events: { orderBy: { createdAt: "desc" }, take: 40 },
     },
   });
   if (!client) notFound();
@@ -24,104 +26,127 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
     config = null;
   }
 
+  let files: { name: string; sizeMb?: number | null; mtime?: string | null }[] = [];
+  try {
+    files = client.backupFilesJson ? JSON.parse(client.backupFilesJson) : [];
+  } catch {
+    files = [];
+  }
+
   return (
     <div>
       <p>
         <Link href="/clients">← Clientes</Link>
+        {" · "}
+        <Link href="/dashboard">Monitoramento</Link>
       </p>
       <h1>{client.displayName}</h1>
       <p className="muted">
-        {on ? "Online" : "Offline"} · Ultimo sinal:{" "}
-        {client.lastSeenAt ? client.lastSeenAt.toLocaleString("pt-BR") : "nunca"}
+        {on ? "Online" : "Offline"} · Ultimo sinal: {formatBR(client.lastSeenAt)} · Maquina:{" "}
+        {client.machineName || "—"}
       </p>
 
       {alert && (
         <div className={`alert ${alert === "critical" ? "danger" : "warn"}`}>
           {alert === "critical"
-            ? "Disco criticamente baixo (menos de 5 GB livres). Risco de falha no backup."
-            : "Espaco em disco baixo. Recomenda-se liberar espaco ou revisar a retencao."}
+            ? "Disco criticamente baixo (menos de 5 GB livres)."
+            : "Espaco em disco baixo no destino do backup."}
         </div>
       )}
+
+      <div className="grid grid-4" style={{ marginBottom: 8 }}>
+        <div className="card">
+          <div className="muted">Ultimo backup</div>
+          <div>
+            <span className={`badge ${client.lastBackupOk ? "ok" : client.lastBackupAt ? "danger" : "muted"}`}>
+              {client.lastBackupAt ? (client.lastBackupOk ? "OK" : "Falha") : "—"}
+            </span>
+          </div>
+          <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
+            {formatBR(client.lastBackupAt)}
+          </div>
+        </div>
+        <div className="card">
+          <div className="muted">Arquivos no destino</div>
+          <div style={{ fontSize: 24, fontWeight: 700 }}>{client.backupFilesCount ?? "—"}</div>
+          <div className="muted" style={{ fontSize: 13 }}>
+            Retencao: {client.retention ?? "—"}
+          </div>
+        </div>
+        <div className="card">
+          <div className="muted">Disco livre</div>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>
+            {client.diskFreeGb != null ? `${client.diskFreeGb.toFixed(1)} GB` : "—"}
+          </div>
+        </div>
+        <div className="card">
+          <div className="muted">Origens / Bancos</div>
+          <div style={{ fontSize: 22, fontWeight: 700 }}>
+            {client.sourcesCount} / {client.databasesCount}
+          </div>
+        </div>
+      </div>
 
       <div className="grid grid-2">
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Resumo</h2>
           <p>
-            <strong>Maquina:</strong> {client.machineName || "—"}
-          </p>
-          <p>
-            <strong>Machine ID:</strong>{" "}
-            <span className="mono">{client.machineId || "—"}</span>
+            <strong>Destino:</strong> {client.destination || "—"}
           </p>
           <p>
             <strong>Licenca:</strong>{" "}
             {client.license
-              ? `${client.license.customerName} (${client.license.status}) — expira ${client.license.expiresAt.toLocaleDateString("pt-BR")}`
+              ? `${client.license.customerName} (${client.license.status}) — expira ${formatBR(client.license.expiresAt)}`
               : "—"}
           </p>
           <p>
-            <strong>Destino:</strong> {client.destination || "—"}
+            <strong>Machine ID:</strong> <span className="mono">{client.machineId || "—"}</span>
           </p>
-          <p>
-            <strong>Retencao:</strong> {client.retention ?? "—"} copias
-          </p>
-          <p>
-            <strong>Origens / Bancos:</strong> {client.sourcesCount} / {client.databasesCount}
-          </p>
-          <p>
-            <strong>Disco:</strong>{" "}
-            {client.diskFreeGb != null
-              ? `${client.diskFreeGb.toFixed(1)} GB livres` +
-                (client.diskTotalGb != null ? ` de ${client.diskTotalGb.toFixed(0)} GB` : "")
-              : "—"}
-          </p>
-          <p>
-            <strong>Caminho disco:</strong> {client.diskPath || "—"}
-          </p>
-          <p>
-            <strong>Ultimo backup:</strong>{" "}
-            {client.lastBackupAt
-              ? `${client.lastBackupAt.toLocaleString("pt-BR")} (${client.lastBackupOk ? "OK" : "Falha"})`
-              : "—"}
-          </p>
-          {client.lastBackupMsg && <p className="muted">{client.lastBackupMsg}</p>}
+          {client.lastBackupMsg && (
+            <p className="muted">
+              <strong>Msg:</strong> {client.lastBackupMsg}
+            </p>
+          )}
         </div>
 
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Configuracao reportada</h2>
+          <h2 style={{ marginTop: 0 }}>Configuracao</h2>
           {config ? (
-            <pre className="mono" style={{ whiteSpace: "pre-wrap", margin: 0 }}>
+            <pre className="mono" style={{ whiteSpace: "pre-wrap", margin: 0, fontSize: 12 }}>
               {JSON.stringify(config, null, 2)}
             </pre>
           ) : (
-            <p className="muted">Ainda sem detalhe de configuracao.</p>
+            <p className="muted">Sem detalhe ainda.</p>
           )}
         </div>
       </div>
 
+      <BackupFilesPanel files={files} count={client.backupFilesCount} />
+
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Historico recente de backups</h2>
+        <h2 style={{ marginTop: 0 }}>Historico de backups (eventos)</h2>
         <table>
           <thead>
             <tr>
-              <th>Data</th>
+              <th>Data (Brasil)</th>
               <th>Resultado</th>
               <th>Arquivo</th>
               <th>Tamanho</th>
+              <th>Removidos</th>
               <th>Mensagem</th>
             </tr>
           </thead>
           <tbody>
             {client.events.length === 0 && (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={6} className="muted">
                   Nenhum evento ainda.
                 </td>
               </tr>
             )}
             {client.events.map((ev) => (
               <tr key={ev.id}>
-                <td>{ev.createdAt.toLocaleString("pt-BR")}</td>
+                <td>{formatBR(ev.createdAt)}</td>
                 <td>
                   <span className={`badge ${ev.success ? "ok" : "danger"}`}>
                     {ev.success ? "OK" : "Falha"}
@@ -129,6 +154,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                 </td>
                 <td className="mono">{ev.zipName || "—"}</td>
                 <td>{ev.sizeMb != null ? `${ev.sizeMb.toFixed(1)} MB` : "—"}</td>
+                <td>{ev.removed ?? "—"}</td>
                 <td className="muted">{ev.message || "—"}</td>
               </tr>
             ))}

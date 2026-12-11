@@ -158,6 +158,13 @@ export default function LicensesPage() {
     alert("Dados do cliente atualizados.\n\nA chave BS-1... permanece a mesma (nome do cliente ja esta embutido nela desde a geracao).");
   }
 
+  async function removeLicense(id: string) {
+    if (!confirm("Excluir esta licenca permanentemente? A chave deixara de existir no painel.")) return;
+    await fetch(`/api/licenses/${id}`, { method: "DELETE" });
+    setSelected(null);
+    await load();
+  }
+
   async function releaseMachine(id: string, machineId: string) {
     await fetch(`/api/licenses/${id}`, {
       method: "PATCH",
@@ -285,7 +292,10 @@ export default function LicensesPage() {
                     <button type="button" onClick={() => reactivate(lic.id)}>
                       Reativar
                     </button>
-                  )}
+                  )}{" "}
+                  <button type="button" className="danger" onClick={() => removeLicense(lic.id)}>
+                    Excluir
+                  </button>
                 </td>
               </tr>
             ))}
@@ -391,6 +401,9 @@ export default function LicensesPage() {
                   Revogar
                 </button>
               )}
+              <button type="button" className="danger" onClick={() => removeLicense(selected.id)}>
+                Excluir permanentemente
+              </button>
               <button type="button" className="secondary" onClick={() => setSelected(null)}>
                 Fechar
               </button>

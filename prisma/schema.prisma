@@ -65,6 +65,8 @@ model Client {
   databasesCount  Int      @default(0)
   destination     String?
   retention       Int?
+  backupFilesCount Int?
+  backupFilesJson  String?  // lista [{name,sizeMb,mtime}]
   online          Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
