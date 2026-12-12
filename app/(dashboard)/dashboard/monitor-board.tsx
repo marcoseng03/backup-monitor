@@ -91,11 +91,11 @@ export function MonitorBoard() {
           <div style={{ fontSize: 28, fontWeight: 700 }}>{stats.total}</div>
         </div>
         <div className="card">
-          <div className="muted">Online</div>
+          <div className="muted">App online</div>
           <div style={{ fontSize: 28, fontWeight: 700, color: "var(--ok)" }}>{stats.online}</div>
         </div>
         <div className="card">
-          <div className="muted">Offline</div>
+          <div className="muted">App offline</div>
           <div style={{ fontSize: 28, fontWeight: 700 }}>{stats.offline}</div>
         </div>
         <div className="card">
@@ -145,7 +145,7 @@ export function MonitorBoard() {
                 </td>
                 <td>
                   <span className={`badge ${c.online ? "ok" : "muted"}`}>
-                    {c.online ? "Online" : "Offline"}
+                    {c.online ? "App online" : "App offline"}
                   </span>
                 </td>
                 <td>

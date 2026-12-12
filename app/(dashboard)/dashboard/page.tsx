@@ -7,8 +7,9 @@ export default function DashboardPage() {
     <div>
       <h1>Monitoramento</h1>
       <p className="muted">
-        Status dos clientes em tempo quase real. Horarios em fuso de Brasil (America/Sao_Paulo).
-        A lista atualiza sozinha a cada 10 segundos.
+        Horarios em fuso de Brasil. Atualiza a cada 10s.
+        <strong> App online</strong> = o Backup System enviou sinal nos ultimos 2 minutos
+        (nao indica se o Windows esta ligado).
       </p>
       <MonitorBoard />
     </div>

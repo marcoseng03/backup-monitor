@@ -6,9 +6,11 @@ export async function getClientByCode(code: string | null) {
   return prisma.client.findUnique({ where: { clientCode: code } });
 }
 
+/** Offline se o app nao enviou heartbeat neste intervalo.
+ *  Nao indica se o Windows esta ligado — so se o Backup System reportou.
+ */
 export function onlineThresholdMs() {
-  // Considera offline se nao reportou em 15 minutos
-  return 15 * 60 * 1000;
+  return 2 * 60 * 1000; // 2 minutos
 }
 
 export function isOnline(lastSeenAt: Date | null | undefined) {
@@ -18,8 +20,8 @@ export function isOnline(lastSeenAt: Date | null | undefined) {
 
 export function diskAlert(freeGb: number | null | undefined, totalGb: number | null | undefined) {
   if (freeGb == null) return null;
-  if (freeGb < 5) return "critical"; // menos de 5 GB
-  if (totalGb && totalGb > 0 && freeGb / totalGb < 0.1) return "warning"; // < 10%
+  if (freeGb < 5) return "critical";
+  if (totalGb && totalGb > 0 && freeGb / totalGb < 0.1) return "warning";
   if (freeGb < 15) return "warning";
   return null;
 }
