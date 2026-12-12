@@ -18,7 +18,7 @@ type ClientRow = {
   backupFilesCount?: number | null;
   sourcesCount: number;
   databasesCount: number;
-  license?: { customerName: string; status: string } | null;
+  license?: { customerName: string; status: string; expiresAt?: string; publicId?: string } | null;
 };
 
 const PAGE = 8;
@@ -195,6 +195,36 @@ export function MonitorBoard() {
             </div>
             <div className="truncate" title={c.destination || ""}>
               Destino: <b>{c.destination || "—"}</b>
+            </div>
+            <div>
+              Licenca:{" "}
+              {c.license ? (
+                <>
+                  <span
+                    className={`badge ${
+                      c.license.status === "revoked" || c.license.status === "expired"
+                        ? "danger"
+                        : c.license.status === "active"
+                          ? "ok"
+                          : "muted"
+                    }`}
+                  >
+                    {c.license.status}
+                  </span>{" "}
+                  <b>{c.license.customerName}</b>
+                  {c.license.expiresAt && (
+                    <span className="muted">
+                      {" "}
+                      · expira{" "}
+                      {new Date(c.license.expiresAt).toLocaleDateString("pt-BR", {
+                        timeZone: "America/Sao_Paulo",
+                      })}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="muted">sem vinculo</span>
+              )}
             </div>
           </div>
           <div className="entity-actions">

@@ -162,12 +162,38 @@ export async function POST(req: Request) {
       });
     }
 
+    // Status da licenca + eventual renovacao (nova chave)
+    let licenseInfo: any = null;
+    const licId = client.licenseId || licenseId;
+    if (licId) {
+      const lic = await prisma.license.findUnique({ where: { id: licId } });
+      if (lic) {
+        const expired = now > lic.expiresAt;
+        let st = lic.status;
+        if (st !== "revoked" && expired) st = "expired";
+        licenseInfo = {
+          status: st,
+          publicId: lic.publicId,
+          customerName: lic.customerName,
+          expiresAt: lic.expiresAt.toISOString(),
+        };
+        if (lic.pushKeyToClients && st === "active") {
+          licenseInfo.newKey = lic.licenseKey;
+          await prisma.license.update({
+            where: { id: lic.id },
+            data: { pushKeyToClients: false },
+          });
+        }
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       clientCode: client.clientCode,
       clientId: client.id,
       serverTime: now.toISOString(),
       commands,
+      license: licenseInfo,
     });
 
   } catch (e) {

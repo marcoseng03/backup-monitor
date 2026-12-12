@@ -26,6 +26,7 @@ model License {
   expiresAt      DateTime
   status         String    @default("issued") // issued | active | revoked | expired
   maxMachines    Int       @default(1)
+  pushKeyToClients Boolean  @default(false) // apos renovar, envia nova chave no heartbeat
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   activations    Activation[]

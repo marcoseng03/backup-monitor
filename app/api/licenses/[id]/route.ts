@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { makePayload, signPayload } from "@/lib/license-crypto";
 
 type Ctx = { params: { id: string } };
 
@@ -18,26 +19,58 @@ export async function PATCH(req: Request, { params }: Ctx) {
     await prisma.$transaction([
       prisma.license.update({
         where: { id: params.id },
-        data: { status: "revoked" },
+        data: { status: "revoked", pushKeyToClients: false },
       }),
       prisma.activation.updateMany({
         where: { licenseId: params.id },
         data: { active: false },
       }),
     ]);
-    return NextResponse.json({ ok: true, status: "revoked" });
+    return NextResponse.json({
+      ok: true,
+      status: "revoked",
+      message:
+        "Licenca revogada. Clientes com app online serao bloqueados no proximo heartbeat (~1 min).",
+    });
+  }
+
+  if (action === "renew") {
+    // Nova validade a partir de hoje
+    let days = Number(body.days);
+    if (!Number.isFinite(days)) days = license.days || 365;
+    // 0 = indeterminado
+    const payload = makePayload({
+      licenseId: license.publicId,
+      days: days,
+      customer: license.customerName,
+      note: license.note || "",
+      maxActivations: license.maxMachines || 1,
+    });
+    const newKey = signPayload(payload);
+    const expiresAt = new Date(payload.exp + "T23:59:59Z");
+
+    const updated = await prisma.license.update({
+      where: { id: params.id },
+      data: {
+        licenseKey: newKey,
+        days: payload.days,
+        expiresAt,
+        status: "active",
+        pushKeyToClients: true,
+      },
+      include: { activations: { where: { active: true } }, clients: true },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      license: updated,
+      key: newKey,
+      message:
+        "Licenca renovada. Nova chave sera enviada automaticamente aos apps online no proximo heartbeat.",
+    });
   }
 
   if (action === "reactivate") {
-    // Reabre a licenca (chave continua a mesma)
-    const now = new Date();
-    const status = now > license.expiresAt ? "expired" : "issued";
-    await prisma.license.update({
-      where: { id: params.id },
-      data: { status: status === "expired" ? "issued" : "active" },
-    });
-    // Se estava expirada no calendario, ainda assim permite reativar registro admin;
-    // a validacao de data continua na chave/servidor.
     await prisma.license.update({
       where: { id: params.id },
       data: { status: "active" },
@@ -65,12 +98,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       include: { activations: { where: { active: true } } },
     });
 
-    return NextResponse.json({
-      ok: true,
-      license: updated,
-      hint:
-        "Dados administrativos atualizados. A chave BS-1... nao muda: o nome embutido nela e o da geracao original.",
-    });
+    return NextResponse.json({ ok: true, license: updated });
   }
 
   if (action === "deactivate_machine") {
@@ -105,7 +133,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   const license = await prisma.license.findUnique({ where: { id: params.id } });
   if (!license) return NextResponse.json({ error: "Licenca nao encontrada" }, { status: 404 });
 
-  // Desvincula clientes antes de apagar
   await prisma.client.updateMany({
     where: { licenseId: params.id },
     data: { licenseId: null },

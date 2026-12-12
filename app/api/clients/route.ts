@@ -43,7 +43,7 @@ export async function GET() {
   const clients = await prisma.client.findMany({
     orderBy: { lastSeenAt: "desc" },
     include: {
-      license: { select: { id: true, customerName: true, status: true, expiresAt: true } },
+      license: { select: { id: true, customerName: true, status: true, expiresAt: true, publicId: true, days: true } },
       events: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });

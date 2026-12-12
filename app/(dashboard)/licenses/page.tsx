@@ -143,6 +143,32 @@ export default function LicensesPage() {
     await load();
   }
 
+  async function renewLicense(id: string) {
+    const raw = prompt("Renovar por quantos dias? (0 = indeterminado)", "365");
+    if (raw === null) return;
+    const days = Number(raw);
+    if (!Number.isFinite(days) || days < 0) {
+      alert("Informe um numero valido (0 ou mais).");
+      return;
+    }
+    const res = await fetch(`/api/licenses/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "renew", days }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Falha na renovacao");
+      return;
+    }
+    alert(data.message || "Renovada. Nova chave sera enviada aos apps online.");
+    await load();
+    if (data.license) openDetails(data.license);
+    if (data.key) {
+      setGeneratedKey(data.key);
+    }
+  }
+
   async function saveEdit() {
     if (!selected) return;
     const res = await fetch(`/api/licenses/${selected.id}`, {
@@ -250,6 +276,9 @@ export default function LicensesPage() {
             <button type="button" className="secondary" onClick={() => openDetails(lic)}>
               Ver / editar
             </button>
+            <button type="button" onClick={() => renewLicense(lic.id)}>
+              Renovar
+            </button>
             {lic.status !== "revoked" ? (
               <button type="button" className="danger" onClick={() => revoke(lic.id)}>Revogar</button>
             ) : (
@@ -346,10 +375,11 @@ export default function LicensesPage() {
             )}
 
             <div className="entity-actions" style={{ marginTop: 16 }}>
+              <button type="button" onClick={() => renewLicense(selected.id)}>Renovar online</button>
               {selected.status === "revoked" ? (
                 <button type="button" onClick={() => reactivate(selected.id)}>Reativar</button>
               ) : (
-                <button type="button" className="danger" onClick={() => revoke(selected.id)}>Revogar</button>
+                <button type="button" className="danger" onClick={() => revoke(selected.id)}>Revogar online</button>
               )}
               <button type="button" className="danger" onClick={() => removeLicense(selected.id)}>Excluir</button>
               <button type="button" className="secondary" onClick={() => setSelected(null)}>Fechar</button>
