@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Activation = {
   machineId: string;
   machineName?: string | null;
   active: boolean;
-  activatedAt?: string;
-  lastSeenAt?: string;
 };
 
 type License = {
@@ -21,9 +19,10 @@ type License = {
   days: number;
   expiresAt: string;
   maxMachines: number;
-  createdAt?: string;
   activations: Activation[];
 };
+
+const PAGE = 8;
 
 export default function LicensesPage() {
   const [licenses, setLicenses] = useState<License[]>([]);
@@ -39,6 +38,8 @@ export default function LicensesPage() {
   const [editEmail, setEditEmail] = useState("");
   const [editNote, setEditNote] = useState("");
   const [copyMsg, setCopyMsg] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
 
   async function load() {
     const res = await fetch("/api/licenses");
@@ -51,6 +52,18 @@ export default function LicensesPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return licenses;
+    return licenses.filter((l) =>
+      `${l.customerName} ${l.customerEmail || ""} ${l.publicId} ${l.status}`.toLowerCase().includes(s)
+    );
+  }, [licenses, q]);
+
+  useEffect(() => setPage(0), [q]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
   async function generate(e: React.FormEvent) {
     e.preventDefault();
@@ -99,12 +112,12 @@ export default function LicensesPage() {
       setCopyMsg("Chave copiada!");
       setTimeout(() => setCopyMsg(""), 2500);
     } catch {
-      setCopyMsg("Nao foi possivel copiar automaticamente — selecione o texto abaixo.");
+      setCopyMsg("Selecione e copie manualmente.");
     }
   }
 
   async function revoke(id: string) {
-    if (!confirm("Revogar esta licenca? O cliente nao podera usa-la online.")) return;
+    if (!confirm("Revogar esta licenca?")) return;
     await fetch(`/api/licenses/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -121,11 +134,13 @@ export default function LicensesPage() {
       body: JSON.stringify({ action: "reactivate" }),
     });
     await load();
-    const res = await fetch(`/api/licenses/${id}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.license) openDetails(data.license);
-    }
+  }
+
+  async function removeLicense(id: string) {
+    if (!confirm("Excluir esta licenca permanentemente?")) return;
+    await fetch(`/api/licenses/${id}`, { method: "DELETE" });
+    setSelected(null);
+    await load();
   }
 
   async function saveEdit() {
@@ -142,27 +157,12 @@ export default function LicensesPage() {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || "Erro ao salvar");
+      alert(data.error || "Erro");
       return;
     }
     await load();
     if (data.license) openDetails(data.license);
-    else {
-      setSelected({
-        ...selected,
-        customerName: editName,
-        customerEmail: editEmail,
-        note: editNote,
-      });
-    }
-    alert("Dados do cliente atualizados.\n\nA chave BS-1... permanece a mesma (nome do cliente ja esta embutido nela desde a geracao).");
-  }
-
-  async function removeLicense(id: string) {
-    if (!confirm("Excluir esta licenca permanentemente? A chave deixara de existir no painel.")) return;
-    await fetch(`/api/licenses/${id}`, { method: "DELETE" });
-    setSelected(null);
-    await load();
+    alert("Dados atualizados.");
   }
 
   async function releaseMachine(id: string, machineId: string) {
@@ -171,191 +171,147 @@ export default function LicensesPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "deactivate_machine", machineId }),
     });
-    await load();
     const res = await fetch(`/api/licenses/${id}`);
     if (res.ok) {
       const data = await res.json();
       if (data.license) openDetails(data.license);
     }
+    await load();
   }
 
   return (
     <div>
       <h1>Licencas</h1>
-      <p className="muted">
-        Gere, visualize, copie e edite licencas. A chave <strong>BS-1...</strong> fica salva no banco e ja
-        carrega o <strong>nome do cliente</strong> no momento da ativacao no software.
-      </p>
+      <p className="muted">Gere, visualize, copie, edite ou exclua. A chave BS-1... fica salva no banco.</p>
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Gerar nova licenca</h2>
         {error && <div className="alert danger">{error}</div>}
         {generatedKey && (
           <div className="alert ok">
-            <div>Chave gerada — copie e envie ao cliente:</div>
-            <div className="mono" style={{ marginTop: 8 }}>
-              {generatedKey}
-            </div>
-            <button
-              type="button"
-              className="secondary"
-              style={{ marginTop: 10 }}
-              onClick={() => copyKey(generatedKey)}
-            >
+            <div>Chave gerada:</div>
+            <div className="mono" style={{ marginTop: 8 }}>{generatedKey}</div>
+            <button type="button" className="secondary" style={{ marginTop: 10 }} onClick={() => copyKey(generatedKey)}>
               Copiar chave
             </button>
           </div>
         )}
-        <form onSubmit={generate} className="grid grid-2">
+        <form onSubmit={generate}>
           <div className="form-row">
             <label>Nome do cliente *</label>
-            <input
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              required
-              placeholder="Ex: Empresa ABC Ltda"
-            />
+            <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} required />
           </div>
           <div className="form-row">
-            <label>E-mail (opcional)</label>
+            <label>E-mail</label>
             <input type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} />
           </div>
           <div className="form-row">
-            <label>Validade em dias (0 = indeterminado)</label>
+            <label>Validade (dias, 0 = indeterminado)</label>
             <input value={days} onChange={(e) => setDays(e.target.value)} />
           </div>
           <div className="form-row">
             <label>Observacao</label>
             <input value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
-          <div>
-            <button type="submit" disabled={loading}>
-              {loading ? "Gerando..." : "Gerar licenca"}
-            </button>
-          </div>
+          <button type="submit" disabled={loading}>{loading ? "Gerando..." : "Gerar licenca"}</button>
         </form>
       </div>
 
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Licencas emitidas</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Clique em <strong>Ver / editar</strong> para ver a chave completa de novo, copiar e alterar dados.
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>Cliente</th>
-              <th>ID</th>
-              <th>Status</th>
-              <th>Expira</th>
-              <th>Maquinas</th>
-              <th>Acoes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {licenses.length === 0 && (
-              <tr>
-                <td colSpan={6} className="muted">
-                  Nenhuma licenca ainda.
-                </td>
-              </tr>
-            )}
-            {licenses.map((lic) => (
-              <tr key={lic.id}>
-                <td>
-                  <strong>{lic.customerName}</strong>
-                  {lic.customerEmail && <div className="muted">{lic.customerEmail}</div>}
-                </td>
-                <td className="mono">{lic.publicId}</td>
-                <td>
-                  <span
-                    className={`badge ${
-                      lic.status === "revoked" ? "danger" : lic.status === "active" ? "ok" : "muted"
-                    }`}
-                  >
-                    {lic.status}
-                  </span>
-                </td>
-                <td>{new Date(lic.expiresAt).toLocaleDateString("pt-BR")}</td>
-                <td>
-                  {lic.activations?.length || 0}/{lic.maxMachines}
-                </td>
-                <td style={{ whiteSpace: "nowrap" }}>
-                  <button type="button" className="secondary" onClick={() => openDetails(lic)}>
-                    Ver / editar
-                  </button>{" "}
-                  {lic.status !== "revoked" ? (
-                    <button type="button" className="danger" onClick={() => revoke(lic.id)}>
-                      Revogar
-                    </button>
-                  ) : (
-                    <button type="button" onClick={() => reactivate(lic.id)}>
-                      Reativar
-                    </button>
-                  )}{" "}
-                  <button type="button" className="danger" onClick={() => removeLicense(lic.id)}>
-                    Excluir
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="list-toolbar">
+        <input placeholder="Pesquisar cliente, e-mail, ID..." value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      {/* Modal de detalhes */}
+      <h2>Emitidas ({filtered.length})</h2>
+      {slice.length === 0 && <div className="card muted">Nenhuma licenca.</div>}
+
+      {slice.map((lic) => (
+        <div className="entity-card" key={lic.id}>
+          <div className="title-row">
+            <div>
+              <strong>{lic.customerName}</strong>
+              {lic.customerEmail && <div className="muted" style={{ fontSize: 12 }}>{lic.customerEmail}</div>}
+            </div>
+            <span className={`badge ${lic.status === "revoked" ? "danger" : lic.status === "active" ? "ok" : "muted"}`}>
+              {lic.status}
+            </span>
+          </div>
+          <div className="entity-meta">
+            <div>
+              ID: <span className="id-chip">{lic.publicId}</span>
+            </div>
+            <div>
+              Expira: <b>{new Date(lic.expiresAt).toLocaleDateString("pt-BR")}</b>
+            </div>
+            <div>
+              Maquinas: <b>{lic.activations?.length || 0}/{lic.maxMachines}</b>
+            </div>
+          </div>
+          <div className="entity-actions">
+            <button type="button" className="secondary" onClick={() => openDetails(lic)}>
+              Ver / editar
+            </button>
+            {lic.status !== "revoked" ? (
+              <button type="button" className="danger" onClick={() => revoke(lic.id)}>Revogar</button>
+            ) : (
+              <button type="button" onClick={() => reactivate(lic.id)}>Reativar</button>
+            )}
+            <button type="button" className="danger" onClick={() => removeLicense(lic.id)}>Excluir</button>
+          </div>
+        </div>
+      ))}
+
+      {filtered.length > PAGE && (
+        <div className="pager">
+          <button type="button" className="secondary" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>Anterior</button>
+          <span>{page + 1}/{totalPages}</span>
+          <button type="button" className="secondary" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>Proximo</button>
+        </div>
+      )}
+
       {selected && (
         <div
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.65)",
+            background: "rgba(0,0,0,0.7)",
             display: "flex",
-            alignItems: "center",
+            alignItems: "flex-end",
             justifyContent: "center",
             zIndex: 1000,
-            padding: 16,
+            padding: 0,
           }}
           onClick={() => setSelected(null)}
         >
           <div
             className="card"
-            style={{ maxWidth: 720, width: "100%", maxHeight: "90vh", overflow: "auto", margin: 0 }}
+            style={{
+              maxWidth: 720,
+              width: "100%",
+              maxHeight: "92vh",
+              overflow: "auto",
+              margin: 0,
+              borderRadius: "16px 16px 0 0",
+            }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 style={{ marginTop: 0 }}>Licenca — {selected.customerName}</h2>
+            <h2 style={{ marginTop: 0 }}>{selected.customerName}</h2>
             <p className="muted">
-              ID: <span className="mono">{selected.publicId}</span> · Status:{" "}
-              <span className={`badge ${selected.status === "revoked" ? "danger" : "ok"}`}>
-                {selected.status}
-              </span>{" "}
-              · Expira: {new Date(selected.expiresAt).toLocaleDateString("pt-BR")}
+              <span className="id-chip">{selected.publicId}</span> · {selected.status} · expira{" "}
+              {new Date(selected.expiresAt).toLocaleDateString("pt-BR")}
             </p>
 
             <div className="form-row">
-              <label>Chave completa (armazenada — pode copiar de novo)</label>
-              <textarea
-                readOnly
-                value={selected.licenseKey}
-                rows={4}
-                className="mono"
-                style={{ width: "100%", resize: "vertical" }}
-                onFocus={(e) => e.target.select()}
-              />
+              <label>Chave completa</label>
+              <textarea readOnly value={selected.licenseKey} rows={4} className="mono" onFocus={(e) => e.target.select()} />
               <button type="button" style={{ marginTop: 8 }} onClick={() => copyKey(selected.licenseKey)}>
                 Copiar chave
               </button>
-              {copyMsg && <span className="muted" style={{ marginLeft: 10 }}>{copyMsg}</span>}
+              {copyMsg && <span className="muted"> {copyMsg}</span>}
             </div>
 
-            <div className="alert ok" style={{ fontSize: 13 }}>
-              Ao ativar no Backup System, o software le o nome do cliente de dentro da chave
-              (campo gerado na emissao). Nao e preciso digitar o cliente de novo no app.
-            </div>
-
-            <h3>Editar dados administrativos</h3>
+            <h3>Editar</h3>
             <div className="form-row">
-              <label>Nome do cliente</label>
+              <label>Nome</label>
               <input value={editName} onChange={(e) => setEditName(e.target.value)} />
             </div>
             <div className="form-row">
@@ -366,47 +322,37 @@ export default function LicensesPage() {
               <label>Observacao</label>
               <input value={editNote} onChange={(e) => setEditNote(e.target.value)} />
             </div>
-            <button type="button" onClick={saveEdit}>
-              Salvar alteracoes
-            </button>
+            <button type="button" onClick={saveEdit}>Salvar</button>
 
-            <h3 style={{ marginTop: 24 }}>Maquinas ativadas</h3>
+            <h3>Maquinas</h3>
             {(selected.activations || []).length === 0 ? (
-              <p className="muted">Nenhuma maquina ativou esta chave ainda.</p>
+              <p className="muted">Nenhuma.</p>
             ) : (
               <ul>
                 {(selected.activations || []).map((a) => (
-                  <li key={a.machineId} style={{ marginBottom: 8 }}>
-                    {a.machineName || a.machineId.slice(0, 16)}…
+                  <li key={a.machineId}>
+                    {a.machineName || a.machineId.slice(0, 12)}
                     <button
                       type="button"
                       className="secondary"
-                      style={{ marginLeft: 8, padding: "2px 8px", fontSize: 12 }}
+                      style={{ marginLeft: 8, padding: "4px 8px", fontSize: 12 }}
                       onClick={() => releaseMachine(selected.id, a.machineId)}
                     >
-                      Liberar PC
+                      Liberar
                     </button>
                   </li>
                 ))}
               </ul>
             )}
 
-            <div style={{ marginTop: 20, display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <div className="entity-actions" style={{ marginTop: 16 }}>
               {selected.status === "revoked" ? (
-                <button type="button" onClick={() => reactivate(selected.id)}>
-                  Reativar licenca
-                </button>
+                <button type="button" onClick={() => reactivate(selected.id)}>Reativar</button>
               ) : (
-                <button type="button" className="danger" onClick={() => revoke(selected.id)}>
-                  Revogar
-                </button>
+                <button type="button" className="danger" onClick={() => revoke(selected.id)}>Revogar</button>
               )}
-              <button type="button" className="danger" onClick={() => removeLicense(selected.id)}>
-                Excluir permanentemente
-              </button>
-              <button type="button" className="secondary" onClick={() => setSelected(null)}>
-                Fechar
-              </button>
+              <button type="button" className="danger" onClick={() => removeLicense(selected.id)}>Excluir</button>
+              <button type="button" className="secondary" onClick={() => setSelected(null)}>Fechar</button>
             </div>
           </div>
         </div>

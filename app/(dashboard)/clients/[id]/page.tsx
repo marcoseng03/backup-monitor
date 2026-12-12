@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { isOnline, diskAlert } from "@/lib/agent-auth";
 import { formatBR } from "@/lib/time";
 import { BackupFilesPanel } from "./backup-files-panel";
+import { RemoteBackupButton } from "./remote-backup-button";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +29,17 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
 
   let files: { name: string; sizeMb?: number | null; mtime?: string | null }[] = [];
   try {
-    files = client.backupFilesJson ? JSON.parse(client.backupFilesJson) : [];
+    if (client.backupFilesJson) files = JSON.parse(client.backupFilesJson);
   } catch {
     files = [];
   }
+  if ((!files || files.length === 0) && config?.backupFiles) {
+    files = config.backupFiles;
+  }
+  const filesCount =
+    client.backupFilesCount ??
+    config?.backupFilesCount ??
+    (Array.isArray(files) ? files.length : null);
 
   return (
     <div>
@@ -42,9 +50,12 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
       </p>
       <h1>{client.displayName}</h1>
       <p className="muted">
-        {on ? "Online" : "Offline"} · Ultimo sinal: {formatBR(client.lastSeenAt)} · Maquina:{" "}
+        {on ? "App online" : "App offline"} · Ultimo sinal: {formatBR(client.lastSeenAt)} · Maquina:{" "}
         {client.machineName || "—"}
       </p>
+      <div style={{ marginBottom: 14 }}>
+        <RemoteBackupButton clientId={client.id} online={on} name={client.displayName} />
+      </div>
 
       {alert && (
         <div className={`alert ${alert === "critical" ? "danger" : "warn"}`}>
@@ -68,7 +79,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
         </div>
         <div className="card">
           <div className="muted">Arquivos no destino</div>
-          <div style={{ fontSize: 24, fontWeight: 700 }}>{client.backupFilesCount ?? "—"}</div>
+          <div style={{ fontSize: 24, fontWeight: 700 }}>{filesCount ?? "—"}</div>
           <div className="muted" style={{ fontSize: 13 }}>
             Retencao: {client.retention ?? "—"}
           </div>
@@ -121,7 +132,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
         </div>
       </div>
 
-      <BackupFilesPanel files={files} count={client.backupFilesCount} />
+      <BackupFilesPanel files={files} count={filesCount} />
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Historico de backups (eventos)</h2>

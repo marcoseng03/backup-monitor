@@ -68,6 +68,8 @@ model Client {
   backupFilesCount Int?
   backupFilesJson  String?  // lista [{name,sizeMb,mtime}]
   online          Boolean  @default(false)
+  pendingCommand  String?   // ex: run_backup
+  pendingCommandAt DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   license         License? @relation(fields: [licenseId], references: [id])

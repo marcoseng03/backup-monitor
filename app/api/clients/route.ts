@@ -5,6 +5,37 @@ import { isOnline, diskAlert } from "@/lib/agent-auth";
 
 export const dynamic = "force-dynamic";
 
+function inventoryFromClient(c: any) {
+  let count = c.backupFilesCount ?? null;
+  let files: any[] = [];
+  let retention = c.retention ?? null;
+
+  if (c.backupFilesJson) {
+    try {
+      files = JSON.parse(c.backupFilesJson);
+      if (count == null) count = Array.isArray(files) ? files.length : null;
+    } catch { /* ignore */ }
+  }
+
+  if (c.configJson) {
+    try {
+      const cfg = JSON.parse(c.configJson);
+      if (Array.isArray(cfg.backupFiles) && cfg.backupFiles.length) {
+        files = cfg.backupFiles;
+        if (count == null) count = cfg.backupFiles.length;
+      }
+      if (count == null && cfg.backupFilesCount != null) {
+        count = Number(cfg.backupFilesCount);
+      }
+      if (retention == null && cfg.retention_days != null) {
+        retention = Number(cfg.retention_days);
+      }
+    } catch { /* ignore */ }
+  }
+
+  return { count, files, retention };
+}
+
 export async function GET() {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
@@ -18,6 +49,7 @@ export async function GET() {
   });
 
   const mapped = clients.map((c) => {
+    const inv = inventoryFromClient(c);
     const on = isOnline(c.lastSeenAt);
     const alert = diskAlert(c.diskFreeGb, c.diskTotalGb);
     return {
@@ -34,8 +66,8 @@ export async function GET() {
       diskTotalGb: c.diskTotalGb,
       diskAlert: alert,
       destination: c.destination,
-      retention: c.retention,
-      backupFilesCount: c.backupFilesCount,
+      retention: inv.retention,
+      backupFilesCount: inv.count,
       sourcesCount: c.sourcesCount,
       databasesCount: c.databasesCount,
       license: c.license,

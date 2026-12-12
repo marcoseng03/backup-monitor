@@ -10,32 +10,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div>
       <nav className="nav">
         <span className="brand">Backup Monitor</span>
-        <Link href="/dashboard">Monitoramento</Link>
+        <Link href="/dashboard">Monitor</Link>
         <Link href="/licenses">Licencas</Link>
         <Link href="/clients">Clientes</Link>
-        <form action="/api/auth/logout" method="post" style={{ marginLeft: 8 }}>
-          <LogoutButton />
+        <form
+          action={async () => {
+            "use server";
+            const { destroySession } = await import("@/lib/auth");
+            await destroySession();
+            const { redirect } = await import("next/navigation");
+            redirect("/login");
+          }}
+        >
+          <button type="submit" className="secondary" style={{ padding: "6px 12px" }}>
+            Sair
+          </button>
         </form>
       </nav>
       <div className="container">{children}</div>
     </div>
-  );
-}
-
-function LogoutButton() {
-  return (
-    <button
-      className="secondary"
-      formAction={async () => {
-        "use server";
-        const { destroySession } = await import("@/lib/auth");
-        await destroySession();
-        const { redirect } = await import("next/navigation");
-        redirect("/login");
-      }}
-      type="submit"
-    >
-      Sair
-    </button>
   );
 }

@@ -1,65 +1,126 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { prisma } from "@/lib/db";
-import { isOnline, diskAlert } from "@/lib/agent-auth";
 
-export const dynamic = "force-dynamic";
+type ClientRow = {
+  id: string;
+  displayName: string;
+  machineName?: string | null;
+  online: boolean;
+  destination?: string | null;
+  backupFilesCount?: number | null;
+  retention?: number | null;
+  diskFreeGb?: number | null;
+  diskAlert?: string | null;
+  sourcesCount: number;
+  databasesCount: number;
+};
 
-export default async function ClientsPage() {
-  const clients = await prisma.client.findMany({
-    orderBy: { displayName: "asc" },
-    include: { license: true },
-  });
+const PAGE = 10;
+
+export default function ClientsPage() {
+  const [clients, setClients] = useState<ClientRow[]>([]);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/clients", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setClients(data.clients || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return clients;
+    return clients.filter((c) =>
+      `${c.displayName} ${c.machineName || ""} ${c.destination || ""}`.toLowerCase().includes(s)
+    );
+  }, [clients, q]);
+
+  useEffect(() => setPage(0), [q]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
   return (
     <div>
       <h1>Clientes</h1>
-      <p className="muted">Selecione um cliente para ver configuracao completa e historico.</p>
-      <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Status</th>
-              <th>Destino</th>
-              <th>Origens / Bancos</th>
-              <th>Disco</th>
-            </tr>
-          </thead>
-          <tbody>
-            {clients.map((c) => {
-              const on = isOnline(c.lastSeenAt);
-              const alert = diskAlert(c.diskFreeGb, c.diskTotalGb);
-              return (
-                <tr key={c.id}>
-                  <td>
-                    <Link href={`/clients/${c.id}`}>
-                      <strong>{c.displayName}</strong>
-                    </Link>
-                  </td>
-                  <td>
-                    <span className={`badge ${on ? "ok" : "muted"}`}>{on ? "Online" : "Offline"}</span>
-                  </td>
-                  <td className="muted" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {c.destination || "—"}
-                  </td>
-                  <td>
-                    {c.sourcesCount} / {c.databasesCount}
-                  </td>
-                  <td>
-                    {c.diskFreeGb != null ? (
-                      <span className={alert === "critical" ? "badge danger" : alert ? "badge warn" : ""}>
-                        {c.diskFreeGb.toFixed(1)} GB livre
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <p className="muted">Toque em um cliente para ver configuracao, arquivos e historico.</p>
+
+      <div className="list-toolbar">
+        <input placeholder="Pesquisar..." value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" className="secondary" onClick={load}>
+          Atualizar
+        </button>
       </div>
+
+      {loading && <p className="muted">Carregando...</p>}
+      {!loading && slice.length === 0 && <div className="card muted">Nenhum cliente.</div>}
+
+      {slice.map((c) => (
+        <div className="entity-card" key={c.id}>
+          <div className="title-row">
+            <Link href={`/clients/${c.id}`}>
+              <strong>{c.displayName}</strong>
+            </Link>
+            <span className={`badge ${c.online ? "ok" : "muted"}`}>
+              {c.online ? "App online" : "App offline"}
+            </span>
+          </div>
+          <div className="entity-meta">
+            <div>
+              Maquina: <b>{c.machineName || "—"}</b>
+            </div>
+            <div>
+              Arquivos: <b>{c.backupFilesCount ?? "—"}</b> · Retencao: <b>{c.retention ?? "—"}</b>
+            </div>
+            <div>
+              Disco:{" "}
+              <b>
+                {c.diskFreeGb != null ? (
+                  <span className={c.diskAlert ? "badge danger" : ""}>{c.diskFreeGb.toFixed(1)} GB</span>
+                ) : (
+                  "—"
+                )}
+              </b>
+            </div>
+            <div className="truncate">
+              Destino: <b>{c.destination || "—"}</b>
+            </div>
+          </div>
+          <div className="entity-actions">
+            <Link className="btn" href={`/clients/${c.id}`}>
+              Abrir detalhes
+            </Link>
+          </div>
+        </div>
+      ))}
+
+      {filtered.length > PAGE && (
+        <div className="pager">
+          <button type="button" className="secondary" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>
+            Anterior
+          </button>
+          <span>
+            {page + 1}/{totalPages}
+          </span>
+          <button type="button" className="secondary" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
+            Proximo
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type ClientRow = {
@@ -12,7 +12,6 @@ type ClientRow = {
   lastBackupAt?: string | null;
   lastBackupOk?: boolean | null;
   diskFreeGb?: number | null;
-  diskTotalGb?: number | null;
   diskAlert?: string | null;
   destination?: string | null;
   retention?: number | null;
@@ -21,6 +20,8 @@ type ClientRow = {
   databasesCount: number;
   license?: { customerName: string; status: string } | null;
 };
+
+const PAGE = 8;
 
 function fmt(iso?: string | null) {
   if (!iso) return "—";
@@ -32,7 +33,6 @@ function fmt(iso?: string | null) {
       year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
-      second: "2-digit",
     });
   } catch {
     return "—";
@@ -42,23 +42,24 @@ function fmt(iso?: string | null) {
 export function MonitorBoard() {
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [stats, setStats] = useState({ total: 0, online: 0, offline: 0, diskAlerts: 0 });
-  const [updatedAt, setUpdatedAt] = useState<string>("");
+  const [updatedAt, setUpdatedAt] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/clients", { cache: "no-store" });
       if (!res.ok) {
-        setError("Falha ao carregar clientes");
+        setError("Falha ao carregar");
         return;
       }
       const data = await res.json();
       setClients(data.clients || []);
       setStats(data.stats || { total: 0, online: 0, offline: 0, diskAlerts: 0 });
-      setUpdatedAt(
-        new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })
-      );
+      setUpdatedAt(new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" }));
       setError("");
     } catch {
       setError("Erro de conexao");
@@ -73,127 +74,157 @@ export function MonitorBoard() {
     return () => clearInterval(t);
   }, [load]);
 
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return clients;
+    return clients.filter((c) => {
+      const blob = `${c.displayName} ${c.machineName || ""} ${c.license?.customerName || ""} ${c.destination || ""}`.toLowerCase();
+      return blob.includes(s);
+    });
+  }, [clients, q]);
+
+  useEffect(() => setPage(0), [q]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
+
+  async function requestBackup(id: string, name: string) {
+    if (!confirm(`Solicitar backup agora em "${name}"?\nO app precisa estar aberto (App online).`)) return;
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/clients/${id}/command`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command: "run_backup" }),
+      });
+      const data = await res.json();
+      alert(data.message || data.error || (res.ok ? "Comando enviado" : "Falha"));
+    } catch {
+      alert("Erro ao enviar comando");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div>
-      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+      <div className="list-toolbar">
+        <input
+          placeholder="Pesquisar cliente, maquina, destino..."
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         <button type="button" className="secondary" onClick={() => load()}>
-          Atualizar agora
+          Atualizar
         </button>
         <span className="muted" style={{ fontSize: 13 }}>
-          {loading ? "Carregando..." : `Atualizado as ${updatedAt} (auto 10s)`}
+          {loading ? "Carregando..." : `Atualizado ${updatedAt}`}
         </span>
-        {error && <span className="badge danger">{error}</span>}
       </div>
+      {error && <div className="alert danger">{error}</div>}
 
-      <div className="grid grid-4" style={{ marginTop: 8 }}>
-        <div className="card">
+      <div className="grid grid-4" style={{ marginBottom: 8 }}>
+        <div className="card" style={{ marginBottom: 0 }}>
           <div className="muted">Clientes</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{stats.total}</div>
+          <div className="stat-value">{stats.total}</div>
         </div>
-        <div className="card">
+        <div className="card" style={{ marginBottom: 0 }}>
           <div className="muted">App online</div>
-          <div style={{ fontSize: 28, fontWeight: 700, color: "var(--ok)" }}>{stats.online}</div>
+          <div className="stat-value" style={{ color: "var(--ok)" }}>{stats.online}</div>
         </div>
-        <div className="card">
+        <div className="card" style={{ marginBottom: 0 }}>
           <div className="muted">App offline</div>
-          <div style={{ fontSize: 28, fontWeight: 700 }}>{stats.offline}</div>
+          <div className="stat-value">{stats.offline}</div>
         </div>
-        <div className="card">
-          <div className="muted">Alerta de disco</div>
-          <div style={{ fontSize: 28, fontWeight: 700, color: stats.diskAlerts ? "var(--danger)" : undefined }}>
+        <div className="card" style={{ marginBottom: 0 }}>
+          <div className="muted">Alerta disco</div>
+          <div className="stat-value" style={{ color: stats.diskAlerts ? "var(--danger)" : undefined }}>
             {stats.diskAlerts}
           </div>
         </div>
       </div>
 
       {stats.diskAlerts > 0 && (
-        <div className="alert danger">
-          Um ou mais clientes com pouco espaco em disco no destino do backup.
-        </div>
+        <div className="alert danger">Um ou mais clientes com pouco espaco no destino do backup.</div>
       )}
 
-      <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>Cliente</th>
-              <th>Status</th>
-              <th>Ultimo backup</th>
-              <th>Arquivos / retencao</th>
-              <th>Disco livre</th>
-              <th>Ultimo sinal</th>
-            </tr>
-          </thead>
-          <tbody>
-            {clients.length === 0 && (
-              <tr>
-                <td colSpan={6} className="muted">
-                  Nenhum cliente reportou ainda. Configure a URL do painel no app e execute um backup.
-                </td>
-              </tr>
-            )}
-            {clients.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <Link href={`/clients/${c.id}`}>
-                    <strong>{c.displayName}</strong>
-                  </Link>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {c.machineName || "—"}
-                    {c.license ? ` · ${c.license.customerName}` : ""}
-                  </div>
-                </td>
-                <td>
-                  <span className={`badge ${c.online ? "ok" : "muted"}`}>
-                    {c.online ? "App online" : "App offline"}
-                  </span>
-                </td>
-                <td>
-                  {c.lastBackupAt ? (
-                    <>
-                      <span className={`badge ${c.lastBackupOk ? "ok" : "danger"}`}>
-                        {c.lastBackupOk ? "OK" : "Falha"}
-                      </span>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {fmt(c.lastBackupAt)}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="muted">—</span>
-                  )}
-                </td>
-                <td>
-                  <strong>{c.backupFilesCount ?? "—"}</strong>
-                  <span className="muted"> arquivos</span>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    retencao: {c.retention ?? "—"}
-                  </div>
-                </td>
-                <td>
-                  {c.diskFreeGb != null ? (
-                    <span
-                      className={
-                        c.diskAlert === "critical"
-                          ? "badge danger"
-                          : c.diskAlert
-                            ? "badge warn"
-                            : ""
-                      }
-                    >
-                      {c.diskFreeGb.toFixed(1)} GB
-                    </span>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="muted" style={{ fontSize: 13 }}>
-                  {fmt(c.lastSeenAt)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {slice.length === 0 && <div className="card muted">Nenhum cliente encontrado.</div>}
+
+      {slice.map((c) => (
+        <div className="entity-card" key={c.id}>
+          <div className="title-row">
+            <div>
+              <Link href={`/clients/${c.id}`}>
+                <strong>{c.displayName}</strong>
+              </Link>
+              <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                {c.machineName || "—"}
+                {c.license ? ` · ${c.license.customerName}` : ""}
+              </div>
+            </div>
+            <span className={`badge ${c.online ? "ok" : "muted"}`}>
+              {c.online ? "App online" : "App offline"}
+            </span>
+          </div>
+          <div className="entity-meta">
+            <div>
+              Ultimo backup:{" "}
+              {c.lastBackupAt ? (
+                <>
+                  <span className={`badge ${c.lastBackupOk ? "ok" : "danger"}`}>
+                    {c.lastBackupOk ? "OK" : "Falha"}
+                  </span>{" "}
+                  <b>{fmt(c.lastBackupAt)}</b>
+                </>
+              ) : (
+                "—"
+              )}
+            </div>
+            <div>
+              Arquivos: <b>{c.backupFilesCount ?? "—"}</b> · Retencao: <b>{c.retention ?? "—"}</b>
+            </div>
+            <div>
+              Disco:{" "}
+              <b>
+                {c.diskFreeGb != null ? (
+                  <span className={c.diskAlert ? "badge danger" : ""}>{c.diskFreeGb.toFixed(1)} GB livre</span>
+                ) : (
+                  "—"
+                )}
+              </b>
+            </div>
+            <div className="truncate" title={c.destination || ""}>
+              Destino: <b>{c.destination || "—"}</b>
+            </div>
+          </div>
+          <div className="entity-actions">
+            <Link className="btn secondary" href={`/clients/${c.id}`}>
+              Detalhes
+            </Link>
+            <button
+              type="button"
+              disabled={busyId === c.id || !c.online}
+              onClick={() => requestBackup(c.id, c.displayName)}
+            >
+              {busyId === c.id ? "Enviando..." : "Backup remoto"}
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {filtered.length > PAGE && (
+        <div className="pager">
+          <button type="button" className="secondary" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>
+            Anterior
+          </button>
+          <span>
+            {page + 1} / {totalPages} ({filtered.length})
+          </span>
+          <button type="button" className="secondary" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
+            Proximo
+          </button>
+        </div>
+      )}
     </div>
   );
 }

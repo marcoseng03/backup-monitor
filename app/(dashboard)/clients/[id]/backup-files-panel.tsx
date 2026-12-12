@@ -34,12 +34,14 @@ export function BackupFilesPanel({
     return tb - ta;
   });
   const newest = sorted[0];
+  const totalSize = sorted.reduce((a, f) => a + (f.sizeMb || 0), 0);
 
   return (
     <div className="card">
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>Arquivos de backup no destino</h2>
         <span className="badge muted">{count ?? files.length} arquivo(s)</span>
+        {totalSize > 0 && <span className="badge muted">~{totalSize.toFixed(1)} MB total</span>}
         {newest && (
           <span className="muted" style={{ fontSize: 13 }}>
             Mais recente: <strong>{newest.name}</strong> · {fmt(newest.mtime)}

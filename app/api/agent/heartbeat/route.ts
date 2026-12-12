@@ -4,8 +4,8 @@ import crypto from "crypto";
 
 /**
  * Heartbeat do Backup System.
- * Sempre atualiza lastSeen/lastBackup quando enviados.
- * Localiza cliente por clientCode OU machineId (evita "ficar so no primeiro").
+ * Lista de backups e contagem vao SEMPRE em configJson (funciona sem migracao extra).
+ * Campos backupFilesCount/Json sao opcionais (se o schema ja tiver).
  */
 export async function POST(req: Request) {
   try {
@@ -23,26 +23,32 @@ export async function POST(req: Request) {
     const diskFreeGb = body.diskFreeGb != null ? Number(body.diskFreeGb) : null;
     const diskTotalGb = body.diskTotalGb != null ? Number(body.diskTotalGb) : null;
     const diskPath = body.diskPath ? String(body.diskPath).slice(0, 300) : null;
-    const configJson = body.config ? JSON.stringify(body.config).slice(0, 20000) : null;
     const sourcesCount = Number(body.sourcesCount || 0);
     const databasesCount = Number(body.databasesCount || 0);
     const destination = body.destination ? String(body.destination).slice(0, 500) : null;
     const retention = body.retention != null ? Number(body.retention) : null;
 
-    const backupFiles = Array.isArray(body.backupFiles) ? body.backupFiles : null;
-    let backupFilesCount: number | null = null;
-    let backupFilesJson: string | null = null;
-    if (backupFiles) {
-      const cleaned = backupFiles.slice(0, 100).map((f: any) => ({
-        name: String(f.name || "").slice(0, 200),
-        sizeMb: f.sizeMb != null ? Number(f.sizeMb) : null,
-        mtime: f.mtime ? String(f.mtime) : null,
-      }));
-      backupFilesCount = cleaned.length;
-      backupFilesJson = JSON.stringify(cleaned).slice(0, 50000);
-    } else if (body.backupFilesCount != null) {
-      backupFilesCount = Number(body.backupFilesCount);
+    // --- inventario de arquivos ---
+    const rawFiles = Array.isArray(body.backupFiles) ? body.backupFiles : [];
+    const cleanedFiles = rawFiles.slice(0, 100).map((f: any) => ({
+      name: String(f?.name || "").slice(0, 200),
+      sizeMb: f?.sizeMb != null ? Number(f.sizeMb) : null,
+      mtime: f?.mtime ? String(f.mtime) : null,
+    }));
+    const backupFilesCount =
+      body.backupFilesCount != null ? Number(body.backupFilesCount) : cleanedFiles.length;
+
+    // configJson sempre inclui inventario (nao depende de colunas novas)
+    let configObj: any = {};
+    if (body.config && typeof body.config === "object") {
+      configObj = { ...body.config };
     }
+    configObj.backupFiles = cleanedFiles;
+    configObj.backupFilesCount = backupFilesCount;
+    if (retention != null && !Number.isNaN(retention)) {
+      configObj.retention_days = retention;
+    }
+    const configJson = JSON.stringify(configObj).slice(0, 50000);
 
     let licenseId: string | null = null;
     if (licensePublicId || licenseKey) {
@@ -61,7 +67,6 @@ export async function POST(req: Request) {
       ? await prisma.client.findUnique({ where: { clientCode } })
       : null;
 
-    // Se nao achou pelo codigo, tenta pela maquina (mesmo PC, codigo perdido)
     if (!client && machineId) {
       client = await prisma.client.findFirst({
         where: { machineId },
@@ -72,58 +77,59 @@ export async function POST(req: Request) {
 
     const now = new Date();
 
+    // Dados base (sem colunas opcionais)
+    const baseData: any = {
+      displayName,
+      machineId,
+      machineName,
+      licenseId,
+      lastSeenAt: now,
+      sourcesCount,
+      databasesCount,
+      configJson,
+      online: true,
+    };
+    if (lastBackupAt) baseData.lastBackupAt = lastBackupAt;
+    if (lastBackupOk !== null) baseData.lastBackupOk = lastBackupOk;
+    if (lastBackupMsg !== null) baseData.lastBackupMsg = lastBackupMsg;
+    if (diskFreeGb !== null && !Number.isNaN(diskFreeGb)) baseData.diskFreeGb = diskFreeGb;
+    if (diskTotalGb !== null && !Number.isNaN(diskTotalGb)) baseData.diskTotalGb = diskTotalGb;
+    if (diskPath) baseData.diskPath = diskPath;
+    if (destination) baseData.destination = destination;
+    if (retention !== null && !Number.isNaN(retention)) baseData.retention = retention;
+
+    // Tenta gravar colunas novas; se o schema nao tiver, ignora
+    const withOptional = {
+      ...baseData,
+      backupFilesCount,
+      backupFilesJson: JSON.stringify(cleanedFiles).slice(0, 50000),
+    };
+
     if (!client) {
       clientCode = crypto.randomBytes(24).toString("hex");
-      client = await prisma.client.create({
-        data: {
-          clientCode,
-          displayName,
-          machineId,
-          machineName,
-          licenseId,
-          lastSeenAt: now,
-          lastBackupAt,
-          lastBackupOk,
-          lastBackupMsg,
-          diskFreeGb,
-          diskTotalGb,
-          diskPath,
-          configJson,
-          sourcesCount,
-          databasesCount,
-          destination,
-          retention,
-          backupFilesCount,
-          backupFilesJson,
-          online: true,
-        },
-      });
+      try {
+        client = await prisma.client.create({
+          data: { ...withOptional, clientCode },
+        });
+      } catch (e1) {
+        console.warn("heartbeat create with optional fields failed, retrying base", e1);
+        client = await prisma.client.create({
+          data: { ...baseData, clientCode },
+        });
+      }
     } else {
-      client = await prisma.client.update({
-        where: { id: client.id },
-        data: {
-          displayName: displayName || client.displayName,
-          machineId: machineId || client.machineId,
-          machineName: machineName || client.machineName,
-          licenseId: licenseId ?? client.licenseId,
-          lastSeenAt: now,
-          // Atualiza sempre que o agente enviar (nao mantem o antigo)
-          ...(lastBackupAt ? { lastBackupAt } : {}),
-          ...(lastBackupOk !== null ? { lastBackupOk } : {}),
-          ...(lastBackupMsg !== null ? { lastBackupMsg } : {}),
-          ...(diskFreeGb !== null && !Number.isNaN(diskFreeGb) ? { diskFreeGb } : {}),
-          ...(diskTotalGb !== null && !Number.isNaN(diskTotalGb) ? { diskTotalGb } : {}),
-          ...(diskPath ? { diskPath } : {}),
-          ...(configJson ? { configJson } : {}),
-          sourcesCount,
-          databasesCount,
-          ...(destination ? { destination } : {}),
-          ...(retention !== null && !Number.isNaN(retention) ? { retention } : {}),
-          ...(backupFilesCount !== null ? { backupFilesCount } : {}),
-          ...(backupFilesJson ? { backupFilesJson } : {}),
-          online: true,
-        },
-      });
+      try {
+        client = await prisma.client.update({
+          where: { id: client.id },
+          data: withOptional,
+        });
+      } catch (e2) {
+        console.warn("heartbeat update with optional fields failed, retrying base", e2);
+        client = await prisma.client.update({
+          where: { id: client.id },
+          data: baseData,
+        });
+      }
     }
 
     if (body.backupEvent) {
@@ -136,7 +142,6 @@ export async function POST(req: Request) {
           zipName: ev.zipName ? String(ev.zipName).slice(0, 200) : null,
           sizeMb: ev.sizeMb != null ? Number(ev.sizeMb) : null,
           removed: ev.removed != null ? Number(ev.removed) : null,
-          // createdAt = agora no servidor; mensagem pode trazer horario local
         },
       });
     }
@@ -148,12 +153,23 @@ export async function POST(req: Request) {
       });
     }
 
+        const commands: string[] = [];
+    if (client.pendingCommand) {
+      commands.push(client.pendingCommand);
+      await prisma.client.update({
+        where: { id: client.id },
+        data: { pendingCommand: null, pendingCommandAt: null },
+      });
+    }
+
     return NextResponse.json({
       ok: true,
       clientCode: client.clientCode,
       clientId: client.id,
       serverTime: now.toISOString(),
+      commands,
     });
+
   } catch (e) {
     console.error("HEARTBEAT_ERROR", e);
     return NextResponse.json({ ok: false, error: "Erro interno" }, { status: 500 });
