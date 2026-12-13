@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { UiModal } from "@/app/components/ui-modal";
 
 type ClientRow = {
   id: string;
@@ -48,6 +49,14 @@ export function MonitorBoard() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [modal, setModal] = useState<{
+    title: string;
+    message: string;
+    danger?: boolean;
+    onlyOk?: boolean;
+    onConfirm?: () => void;
+  } | null>(null);
+
 
   const load = useCallback(async () => {
     try {
@@ -88,33 +97,70 @@ export function MonitorBoard() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
-  async function removeClient(id: string, name: string) {
-    if (!confirm(`Excluir cliente "${name}" e todo o historico?`)) return;
-    const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
-    if (res.ok) await load();
-    else {
-      const data = await res.json().catch(() => ({}));
-      alert(data.error || "Falha");
-    }
+  function removeClient(id: string, name: string) {
+    setModal({
+      title: "Excluir cliente",
+      message: `Excluir "${name}" e todo o historico? Esta acao nao pode ser desfeita.`,
+      danger: true,
+      onConfirm: async () => {
+        const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
+        if (res.ok) await load();
+        else {
+          const data = await res.json().catch(() => ({}));
+          setModal({
+            title: "Erro",
+            message: data.error || "Falha ao excluir",
+            onlyOk: true,
+          });
+        }
+      },
+    });
   }
 
-  async function requestBackup(id: string, name: string) {
-    if (!confirm(`Solicitar backup agora em "${name}"?\nO app precisa estar aberto (App online).`)) return;
-    setBusyId(id);
-    try {
-      const res = await fetch(`/api/clients/${id}/command`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ command: "run_backup" }),
-      });
-      const data = await res.json();
-      alert(data.message || data.error || (res.ok ? "Comando enviado" : "Falha"));
-    } catch {
-      alert("Erro ao enviar comando");
-    } finally {
-      setBusyId(null);
-    }
+  function requestBackup(id: string, name: string) {
+    setModal({
+      title: "Backup remoto",
+      message:
+        `Solicitar backup agora em "${name}"?
+
+O aplicativo precisa estar aberto (App online). O comando e executado no proximo sinal (~1 min).`,
+      onConfirm: async () => {
+        setBusyId(id);
+        try {
+          const res = await fetch(`/api/clients/${id}/command`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ command: "run_backup" }),
+          });
+          const data = await res.json();
+          setModal({
+            title: res.ok ? "Comando enviado" : "Falha",
+            message:
+              data.message ||
+              data.error ||
+              (res.ok
+                ? "Backup agendado. Aguarde o app processar."
+                : "Nao foi possivel agendar."),
+            onlyOk: true,
+          });
+          // Atualiza varias vezes enquanto o backup remoto roda
+          if (res.ok) {
+            const times = [5000, 15000, 30000, 60000, 90000];
+            times.forEach((ms) => setTimeout(() => load(), ms));
+          }
+        } catch {
+          setModal({
+            title: "Erro",
+            message: "Erro de conexao ao enviar comando.",
+            onlyOk: true,
+          });
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   }
+
 
   return (
     <div>
@@ -254,6 +300,19 @@ export function MonitorBoard() {
           </div>
         </div>
       ))}
+
+      {modal && (
+        <UiModal
+          open={!!modal}
+          title={modal.title}
+          message={modal.message}
+          danger={modal.danger}
+          onlyOk={modal.onlyOk}
+          confirmLabel={modal.onlyOk ? "OK" : modal.danger ? "Excluir" : "Confirmar"}
+          onConfirm={modal.onConfirm}
+          onClose={() => setModal(null)}
+        />
+      )}
 
       {filtered.length > PAGE && (
         <div className="pager">

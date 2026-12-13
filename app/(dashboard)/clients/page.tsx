@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { UiModal } from "@/app/components/ui-modal";
 
 type ClientRow = {
   id: string;
@@ -24,6 +25,12 @@ export default function ClientsPage() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [modal, setModal] = useState<{
+    title: string;
+    message: string;
+    onConfirm?: () => void;
+  } | null>(null);
+
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -38,16 +45,21 @@ export default function ClientsPage() {
     }
   }, []);
 
-  async function removeClient(id: string, name: string) {
-    if (!confirm(`Excluir cliente "${name}" e todo o historico?`)) return;
-    if (!confirm("Confirma exclusao permanente?")) return;
-    const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      alert(data.error || "Falha ao excluir");
-      return;
-    }
-    await load();
+  function removeClient(id: string, name: string) {
+    setModal({
+      title: "Excluir cliente",
+      message: `Excluir "${name}" e todo o historico? Nao pode ser desfeito.`,
+      onConfirm: async () => {
+        const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setModal({ title: "Erro", message: data.error || "Falha ao excluir" });
+          return;
+        }
+        setModal(null);
+        await load();
+      },
+    });
   }
 
   useEffect(() => {
@@ -122,6 +134,19 @@ export default function ClientsPage() {
           </div>
         </div>
       ))}
+
+      {modal && (
+        <UiModal
+          open={!!modal}
+          title={modal.title}
+          message={modal.message}
+          danger={!!modal.onConfirm}
+          onlyOk={!modal.onConfirm}
+          confirmLabel={modal.onConfirm ? "Excluir" : "OK"}
+          onConfirm={modal.onConfirm}
+          onClose={() => setModal(null)}
+        />
+      )}
 
       {filtered.length > PAGE && (
         <div className="pager">
