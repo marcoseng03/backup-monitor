@@ -238,3 +238,81 @@ h2 { font-size: 1.15rem; }
   word-break: keep-all;
   white-space: nowrap;
 }
+
+
+/* Anti-estouro mobile */
+.stack-gap { display: flex; flex-direction: column; gap: 10px; }
+.row-wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.file-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.file-row-card {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.file-highlight {
+  background: #0f172a;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.text-clamp {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+pre.mono {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  table { min-width: 480px; }
+}
+
+th, td {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 40vw;
+}
+
+.entity-card, .card {
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.container {
+  overflow-x: hidden;
+}
