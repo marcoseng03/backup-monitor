@@ -37,8 +37,10 @@ export default function LoginPage() {
   return (
     <div className="login-wrap">
       <div className="card login-card">
-        <h1 style={{ marginTop: 0 }}>Backup Monitor</h1>
-        <p className="muted">Acesso restrito ao administrador</p>
+        <h1 style={{ marginTop: 0, marginBottom: 6 }}>Backup Monitor</h1>
+        <p className="muted" style={{ marginTop: 0, marginBottom: 20 }}>
+          Acesso restrito ao administrador
+        </p>
         {error && <div className="alert danger">{error}</div>}
         <form onSubmit={onSubmit}>
           <div className="form-row">
@@ -61,7 +63,7 @@ export default function LoginPage() {
               required
             />
           </div>
-          <button type="submit" disabled={loading} style={{ width: "100%" }}>
+          <button type="submit" disabled={loading} style={{ width: "100%", marginTop: 4 }}>
             {loading ? "Entrando..." : "Entrar"}
           </button>
         </form>
