@@ -38,6 +38,18 @@ export default function ClientsPage() {
     }
   }, []);
 
+  async function removeClient(id: string, name: string) {
+    if (!confirm(`Excluir cliente "${name}" e todo o historico?`)) return;
+    if (!confirm("Confirma exclusao permanente?")) return;
+    const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert(data.error || "Falha ao excluir");
+      return;
+    }
+    await load();
+  }
+
   useEffect(() => {
     load();
   }, [load]);
@@ -104,6 +116,9 @@ export default function ClientsPage() {
             <Link className="btn" href={`/clients/${c.id}`}>
               Abrir detalhes
             </Link>
+            <button type="button" className="danger" onClick={() => removeClient(c.id, c.displayName)}>
+              Excluir
+            </button>
           </div>
         </div>
       ))}

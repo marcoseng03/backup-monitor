@@ -6,6 +6,7 @@ import { formatBR } from "@/lib/time";
 import { BackupFilesPanel } from "./backup-files-panel";
 import { EventsList } from "./events-list";
 import { RemoteBackupButton } from "./remote-backup-button";
+import { ClientActions } from "./client-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
       <div style={{ marginBottom: 14 }}>
         <RemoteBackupButton clientId={client.id} online={on} name={client.displayName} />
       </div>
+      <ClientActions clientId={client.id} displayName={client.displayName} />
 
       {alert && (
         <div className={`alert ${alert === "critical" ? "danger" : "warn"}`}>

@@ -88,6 +88,16 @@ export function MonitorBoard() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
+  async function removeClient(id: string, name: string) {
+    if (!confirm(`Excluir cliente "${name}" e todo o historico?`)) return;
+    const res = await fetch(`/api/clients/${id}`, { method: "DELETE" });
+    if (res.ok) await load();
+    else {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "Falha");
+    }
+  }
+
   async function requestBackup(id: string, name: string) {
     if (!confirm(`Solicitar backup agora em "${name}"?\nO app precisa estar aberto (App online).`)) return;
     setBusyId(id);
@@ -237,6 +247,9 @@ export function MonitorBoard() {
               onClick={() => requestBackup(c.id, c.displayName)}
             >
               {busyId === c.id ? "Enviando..." : "Backup remoto"}
+            </button>
+            <button type="button" className="danger" onClick={() => removeClient(c.id, c.displayName)}>
+              Excluir
             </button>
           </div>
         </div>
