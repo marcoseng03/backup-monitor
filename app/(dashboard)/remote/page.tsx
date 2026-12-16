@@ -78,6 +78,7 @@ export default function RemoteConfigPage() {
   const [retentionFiles, setRetentionFiles] = useState("7");
   const [retentionDb, setRetentionDb] = useState("7");
   const [verifyBackup, setVerifyBackup] = useState(true);
+  const [backupMode, setBackupMode] = useState("full");
 
   // Agendamento arquivos
   const [filesFreq, setFilesFreq] = useState("daily");
@@ -140,6 +141,7 @@ export default function RemoteConfigPage() {
     if (cfg.retention_files_days != null) setRetentionFiles(String(cfg.retention_files_days));
     if (cfg.retention_databases_days != null) setRetentionDb(String(cfg.retention_databases_days));
     if (cfg.verify_backup != null) setVerifyBackup(!!cfg.verify_backup);
+    if (cfg.backup_mode) setBackupMode(String(cfg.backup_mode));
     const cloud = cfg.cloud || {};
     if (cloud.rclone_path) setRclonePath(cloud.rclone_path);
     if (cloud.remote != null) setRcloneRemote(cloud.remote);
@@ -252,6 +254,7 @@ export default function RemoteConfigPage() {
       retention_files_days: Number(retentionFiles) || 7,
       retention_databases_days: Number(retentionDb) || 7,
       verify_backup: verifyBackup,
+      backup_mode: backupMode,
       schedule_files: {
         enabled: true,
         frequency: filesFreq,
@@ -685,6 +688,17 @@ export default function RemoteConfigPage() {
             />{" "}
             Verificar integridade do ZIP apos o backup
           </label>
+          <div className="form-row" style={{ marginTop: 12 }}>
+            <label>Modo de backup de arquivos</label>
+            <select value={backupMode} onChange={(e) => setBackupMode(e.target.value)}>
+              <option value="full">full (completo)</option>
+              <option value="incremental">incremental (so novos/alterados)</option>
+            </select>
+          </div>
+          <p className="muted" style={{ fontSize: 12 }}>
+            Incremental usa a data do ultimo backup de arquivos bem-sucedido. Bancos continuam
+            sempre completos no job de bancos.
+          </p>
         </div>
       )}
 

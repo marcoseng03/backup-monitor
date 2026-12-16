@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 
 type Ctx = { params: { id: string } };
 
-const ALLOWED = new Set(["run_backup", "apply_config", "sync_now"]);
+const ALLOWED = new Set(["run_backup", "apply_config", "sync_now", "update_app"]);
 
 /** Agenda comando remoto para o agente (ex: run_backup). */
 export async function POST(req: Request, { params }: Ctx) {

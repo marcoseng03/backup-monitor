@@ -15,6 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Link href="/clients">Clientes</Link>
         <Link href="/remote">Remoto</Link>
         <Link href="/alerts">Alertas</Link>
+        <Link href="/releases">Atualizacoes</Link>
         <form
           action={async () => {
             "use server";

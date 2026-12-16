@@ -142,3 +142,13 @@ model PushSubscription {
   userAgent String?
   createdAt DateTime @default(now())
 }
+
+
+model AppRelease {
+  id           String   @id @default("current")
+  version      String   @default("1.2.0")
+  downloadUrl  String   @default("")
+  notes        String?
+  mandatory    Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+}

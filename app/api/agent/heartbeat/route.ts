@@ -175,6 +175,19 @@ export async function POST(req: Request) {
       console.error("ALERT_EVAL", e);
     }
 
+    let releaseInfo = null;
+    try {
+      const rel = await prisma.appRelease.findUnique({ where: { id: "current" } });
+      if (rel && rel.downloadUrl) {
+        releaseInfo = {
+          version: rel.version,
+          downloadUrl: rel.downloadUrl,
+          notes: rel.notes,
+          mandatory: rel.mandatory,
+        };
+      }
+    } catch {}
+
     const commands: string[] = [];
     let commandData: any = null;
     if (client.pendingCommand) {
@@ -220,6 +233,7 @@ export async function POST(req: Request) {
       serverTime: now.toISOString(),
       commands,
       commandData,
+      release: releaseInfo,
       license: licenseInfo,
     });
 
