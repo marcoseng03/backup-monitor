@@ -384,3 +384,28 @@ th, td {
 .modal-actions button {
   min-width: 100px;
 }
+
+
+.remote-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 14px;
+}
+.remote-tab {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.remote-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.remote-tab:disabled {
+  opacity: 0.4;
+}

@@ -71,6 +71,10 @@ export async function GET() {
       sourcesCount: c.sourcesCount,
       databasesCount: c.databasesCount,
       license: c.license,
+      config: (() => {
+        try { return c.configJson ? JSON.parse(c.configJson) : null; } catch { return null; }
+      })(),
+
       lastEvent: c.events[0] || null,
     };
   });
