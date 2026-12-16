@@ -121,3 +121,14 @@ model AlertSettings {
   offlineEnabled        Boolean @default(true)
   integrityFailed       Boolean @default(true)
 }
+
+
+model ConfigPreset {
+  id          String   @id @default(cuid())
+  name        String
+  kind        String   @default("general") // general | mysql | mssql | oracle | firebird | postgres
+  description String?
+  configJson  String   // payload completo apply_config
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

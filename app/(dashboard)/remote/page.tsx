@@ -28,6 +28,7 @@ type DbRow = {
 
 const TABS = [
   { id: "cliente", label: "Cliente" },
+  { id: "modelos", label: "Modelos" },
   { id: "origens", label: "Origens" },
   { id: "destino", label: "Destino" },
   { id: "bancos", label: "Bancos" },
@@ -54,6 +55,10 @@ export default function RemoteConfigPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cliente");
   const [modal, setModal] = useState<{ title: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [presets, setPresets] = useState<any[]>([]);
+  const [copyFrom, setCopyFrom] = useState("");
+  const [presetName, setPresetName] = useState("");
+
 
   // Origens
   const [sourcesText, setSourcesText] = useState("");
@@ -97,6 +102,11 @@ export default function RemoteConfigPage() {
       const data = await res.json();
       setClients(data.clients || []);
     }
+    const pr = await fetch("/api/presets", { cache: "no-store" });
+    if (pr.ok) {
+      const data = await pr.json();
+      setPresets(data.presets || []);
+    }
   }, []);
 
   useEffect(() => {
@@ -107,6 +117,50 @@ export default function RemoteConfigPage() {
     () => clients.find((c) => c.id === selected) || null,
     [clients, selected]
   );
+
+  function applyConfigObject(cfg: any) {
+    if (!cfg || typeof cfg !== "object") return;
+    if (cfg.destination) setDestination(String(cfg.destination));
+    if (cfg.destination_type) setDestinationType(String(cfg.destination_type));
+    if (Array.isArray(cfg.sources)) setSourcesText(cfg.sources.join("\n"));
+    if (Array.isArray(cfg.databases)) {
+      setDatabases(
+        cfg.databases.map((d: any) => ({
+          type: d.type || "mysql",
+          name: d.name || d.database || "",
+          host: d.host || "localhost",
+          port: String(d.port || ""),
+          user: d.user || "",
+          password: d.password || "",
+          database: d.database || d.name || "",
+          tool_path: d.tool_path || "",
+        }))
+      );
+    }
+    if (cfg.retention_files_days != null) setRetentionFiles(String(cfg.retention_files_days));
+    if (cfg.retention_databases_days != null) setRetentionDb(String(cfg.retention_databases_days));
+    if (cfg.verify_backup != null) setVerifyBackup(!!cfg.verify_backup);
+    const cloud = cfg.cloud || {};
+    if (cloud.rclone_path) setRclonePath(cloud.rclone_path);
+    if (cloud.remote != null) setRcloneRemote(cloud.remote);
+    if (cloud.remote_path) setRcloneRemotePath(cloud.remote_path);
+    if (cloud.keep_local_copy != null) setKeepLocal(!!cloud.keep_local_copy);
+    const sf = cfg.schedule_files || {};
+    if (sf.frequency) setFilesFreq(sf.frequency);
+    if (sf.hour != null) setFilesHour(String(sf.hour));
+    if (sf.minute != null) setFilesMin(String(sf.minute));
+    if (sf.every_hours != null) setFilesEvery(String(sf.every_hours));
+    const sd = cfg.schedule_databases || {};
+    if (sd.frequency) setDbFreq(sd.frequency);
+    if (sd.hour != null) setDbHour(String(sd.hour));
+    if (sd.minute != null) setDbMin(String(sd.minute));
+    if (sd.every_hours != null) setDbEvery(String(sd.every_hours));
+    if (cfg.apply_windows_schedule != null) setApplySchedule(!!cfg.apply_windows_schedule);
+    const mon = cfg.monitor || {};
+    if (mon.url) setMonitorUrl(mon.url);
+    if (mon.client_name) setClientName(mon.client_name);
+    if (mon.enabled != null) setMonitorEnabled(!!mon.enabled);
+  }
 
   function fillFromClient(c: ClientRow | null) {
     if (!c) return;
@@ -315,7 +369,7 @@ export default function RemoteConfigPage() {
             type="button"
             className={tab === t.id ? "remote-tab active" : "remote-tab"}
             onClick={() => setTab(t.id)}
-            disabled={t.id !== "cliente" && !selected}
+            disabled={t.id !== "cliente" && t.id !== "modelos" && !selected}
           >
             {t.label}
           </button>
@@ -326,8 +380,8 @@ export default function RemoteConfigPage() {
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Cliente</h2>
           <p className="muted">
-            Escolha o cliente acima. Os campos das outras guias sao preenchidos com o ultimo status
-            enviado pelo app (quando disponivel).
+            Fluxo recomendado para cliente novo: instalar o app → abrir como Administrador → ativar
+            licenca. O restante (origens, destino, bancos, agenda) pode ser feito 100% por aqui.
           </p>
           <p>
             Status:{" "}
@@ -339,6 +393,137 @@ export default function RemoteConfigPage() {
               "—"
             )}
           </p>
+          <div className="form-row" style={{ marginTop: 16 }}>
+            <label>Copiar configuracao de outro cliente</label>
+            <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
+              <option value="">— origem —</option>
+              {clients
+                .filter((c) => c.id !== selected)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.displayName}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            disabled={!copyFrom || !selected}
+            onClick={() => {
+              const src = clients.find((c) => c.id === copyFrom);
+              if (!src) return;
+              fillFromClient(src);
+              let cfg = src.config;
+              if (!cfg && src.configJson) {
+                try {
+                  cfg = JSON.parse(src.configJson);
+                } catch {
+                  cfg = null;
+                }
+              }
+              if (cfg) applyConfigObject(cfg);
+              setModal({
+                title: "Copiado",
+                message:
+                  "Configuracao carregada do cliente selecionado. Revise as guias e clique em Aplicar no cliente de destino.",
+              });
+            }}
+          >
+            Copiar para o formulario
+          </button>
+        </div>
+      )}
+
+      {tab === "modelos" && (
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Modelos / padroes</h2>
+          <p className="muted">
+            Carregue um padrao (MySQL, SQL Server, Oracle, Firebird, PostgreSQL), ajuste e aplique no
+            cliente. Ou salve a configuracao atual do formulario como novo modelo.
+          </p>
+          <div className="stack-gap">
+            {presets.map((p) => (
+              <div className="entity-card" key={p.id}>
+                <div className="title-row">
+                  <div>
+                    <strong>{p.name}</strong>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      {p.kind} {p.description ? `· ${p.description}` : ""}
+                    </div>
+                  </div>
+                  <span className="badge muted">{p.kind}</span>
+                </div>
+                <div className="entity-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyConfigObject(p.config);
+                      setModal({
+                        title: "Modelo carregado",
+                        message: `"${p.name}" no formulario. Ajuste senhas/caminhos e aplique no cliente.`,
+                      });
+                      setTab("bancos");
+                    }}
+                  >
+                    Usar modelo
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={async () => {
+                      if (!confirm(`Excluir modelo "${p.name}"?`)) return;
+                      await fetch(`/api/presets?id=${p.id}`, { method: "DELETE" });
+                      load();
+                    }}
+                  >
+                    Excluir
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <hr style={{ borderColor: "var(--border)", margin: "20px 0" }} />
+          <h3>Salvar formulario atual como modelo</h3>
+          <div className="form-row">
+            <label>Nome do modelo</label>
+            <input
+              value={presetName}
+              onChange={(e) => setPresetName(e.target.value)}
+              placeholder="Ex: Cliente padrao Neokoros MySQL"
+            />
+          </div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={async () => {
+              if (!presetName.trim()) {
+                setModal({ title: "Nome", message: "Informe um nome para o modelo." });
+                return;
+              }
+              const res = await fetch("/api/presets", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  name: presetName.trim(),
+                  kind: "general",
+                  description: "Salvo a partir do formulario Remoto",
+                  config: buildPayload(),
+                }),
+              });
+              const data = await res.json();
+              setModal({
+                title: res.ok ? "Modelo salvo" : "Erro",
+                message: res.ok ? "Modelo disponivel na lista." : data.error || "Falha",
+              });
+              if (res.ok) {
+                setPresetName("");
+                load();
+              }
+            }}
+          >
+            Salvar como modelo
+          </button>
         </div>
       )}
 
