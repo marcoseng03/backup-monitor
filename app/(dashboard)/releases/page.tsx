@@ -10,9 +10,6 @@ export default function ReleasesPage() {
   const [downloadUrl, setDownloadUrl] = useState("");
   const [notes, setNotes] = useState("");
   const [mandatory, setMandatory] = useState(false);
-  const [autoUpdateEnabled, setAutoUpdateEnabled] = useState(false);
-  const [autoUpdateHour, setAutoUpdateHour] = useState("4");
-  const [autoUpdateMinute, setAutoUpdateMinute] = useState("0");
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [suggested, setSuggested] = useState<string[]>([]);
   const [clients, setClients] = useState<any[]>([]);
@@ -28,9 +25,6 @@ export default function ReleasesPage() {
       setDownloadUrl(d.downloadUrl || "");
       setNotes(d.notes || "");
       setMandatory(!!d.mandatory);
-      setAutoUpdateEnabled(!!d.autoUpdateEnabled);
-      setAutoUpdateHour(String(d.autoUpdateHour ?? 4));
-      setAutoUpdateMinute(String(d.autoUpdateMinute ?? 0));
       setArtifacts(d.artifacts || []);
       setSuggested(d.suggestedUrls || []);
     }
@@ -56,9 +50,6 @@ export default function ReleasesPage() {
           downloadUrl,
           notes,
           mandatory,
-          autoUpdateEnabled,
-          autoUpdateHour: Number(autoUpdateHour),
-          autoUpdateMinute: Number(autoUpdateMinute),
         }),
       });
       const data = await res.json();
@@ -178,31 +169,6 @@ export default function ReleasesPage() {
             Todos os clientes
           </button>
         </div>
-      </div>
-
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>4. Agendar (diario)</h2>
-        <label>
-          <input
-            type="checkbox"
-            checked={autoUpdateEnabled}
-            onChange={(e) => setAutoUpdateEnabled(e.target.checked)}
-          />{" "}
-          Auto-enfileirar update em todos no horario
-        </label>
-        <div className="row-wrap" style={{ marginTop: 10 }}>
-          <input style={{ width: 70 }} value={autoUpdateHour} onChange={(e) => setAutoUpdateHour(e.target.value)} />
-          <span>:</span>
-          <input
-            style={{ width: 70 }}
-            value={autoUpdateMinute}
-            onChange={(e) => setAutoUpdateMinute(e.target.value)}
-          />
-          <span className="muted">Brasilia</span>
-        </div>
-        <button type="button" className="secondary" style={{ marginTop: 10 }} onClick={save} disabled={busy}>
-          Salvar agendamento
-        </button>
       </div>
 
       {modal && (
