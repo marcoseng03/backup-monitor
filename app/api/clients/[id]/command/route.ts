@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 
 type Ctx = { params: { id: string } };
 
-const ALLOWED = new Set(["run_backup"]);
+const ALLOWED = new Set(["run_backup", "apply_config", "sync_now"]);
 
 /** Agenda comando remoto para o agente (ex: run_backup). */
 export async function POST(req: Request, { params }: Ctx) {
@@ -20,11 +20,14 @@ export async function POST(req: Request, { params }: Ctx) {
   const client = await prisma.client.findUnique({ where: { id: params.id } });
   if (!client) return NextResponse.json({ error: "Cliente nao encontrado" }, { status: 404 });
 
+  const dataPayload = body.data != null ? JSON.stringify(body.data).slice(0, 50000) : null;
+
   await prisma.client.update({
     where: { id: params.id },
     data: {
       pendingCommand: command,
       pendingCommandAt: new Date(),
+      pendingCommandData: dataPayload,
     },
   });
 

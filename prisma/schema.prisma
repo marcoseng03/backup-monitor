@@ -71,6 +71,7 @@ model Client {
   online          Boolean  @default(false)
   pendingCommand  String?   // ex: run_backup
   pendingCommandAt DateTime?
+  pendingCommandData String?  // JSON do comando (ex: apply_config)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   license         License? @relation(fields: [licenseId], references: [id])
@@ -91,4 +92,32 @@ model BackupEvent {
   client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@index([clientId, createdAt])
+}
+
+
+model Alert {
+  id          String   @id @default(cuid())
+  clientId    String?
+  clientName  String?
+  type        String   // backup_failed | disk_low | license_expiring | offline | integrity
+  level       String   @default("warning") // info | warning | critical
+  title       String
+  message     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([read])
+}
+
+model AlertSettings {
+  id                    String  @id @default("default")
+  backupFailed          Boolean @default(true)
+  diskLowGb             Float   @default(5)
+  diskLowEnabled        Boolean @default(true)
+  licenseDaysBefore     Int     @default(7)
+  licenseExpiringEnabled Boolean @default(true)
+  offlineMinutes        Int     @default(30)
+  offlineEnabled        Boolean @default(true)
+  integrityFailed       Boolean @default(true)
 }

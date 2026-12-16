@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { evaluateClientAlerts } from "@/lib/alerts";
 import crypto from "crypto";
 
 /**
@@ -153,12 +154,29 @@ export async function POST(req: Request) {
       });
     }
 
-        const commands: string[] = [];
+        try {
+      await evaluateClientAlerts({
+        id: client.id,
+        displayName: client.displayName,
+        lastBackupOk: client.lastBackupOk,
+        lastBackupMsg: client.lastBackupMsg,
+        diskFreeGb: client.diskFreeGb,
+        licenseId: client.licenseId,
+      });
+    } catch (e) {
+      console.error("ALERT_EVAL", e);
+    }
+
+    const commands: string[] = [];
+    let commandData: any = null;
     if (client.pendingCommand) {
       commands.push(client.pendingCommand);
+      if (client.pendingCommandData) {
+        try { commandData = JSON.parse(client.pendingCommandData); } catch { commandData = client.pendingCommandData; }
+      }
       await prisma.client.update({
         where: { id: client.id },
-        data: { pendingCommand: null, pendingCommandAt: null },
+        data: { pendingCommand: null, pendingCommandAt: null, pendingCommandData: null },
       });
     }
 
@@ -193,6 +211,7 @@ export async function POST(req: Request) {
       clientId: client.id,
       serverTime: now.toISOString(),
       commands,
+      commandData,
       license: licenseInfo,
     });
 
