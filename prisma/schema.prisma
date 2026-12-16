@@ -145,10 +145,14 @@ model PushSubscription {
 
 
 model AppRelease {
-  id           String   @id @default("current")
-  version      String   @default("1.2.0")
-  downloadUrl  String   @default("")
-  notes        String?
-  mandatory    Boolean  @default(false)
-  updatedAt    DateTime @updatedAt
+  id                String   @id @default("current")
+  version           String   @default("1.2.0")
+  downloadUrl       String   @default("")
+  notes             String?
+  mandatory         Boolean  @default(false)
+  autoUpdateEnabled Boolean  @default(false)
+  autoUpdateHour    Int      @default(4)   // hora America/Sao_Paulo
+  autoUpdateMinute  Int      @default(0)
+  lastAutoUpdateAt  DateTime?
+  updatedAt         DateTime @updatedAt
 }

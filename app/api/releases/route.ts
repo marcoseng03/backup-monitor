@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import fs from "fs";
+import path from "path";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +16,46 @@ async function getOrCreate() {
   return rel;
 }
 
-export async function GET() {
+function listBundledArtifacts() {
+  const dir = path.join(process.cwd(), "public", "releases");
+  const items: { name: string; path: string; sizeMb: number }[] = [];
+  try {
+    if (!fs.existsSync(dir)) return items;
+    for (const name of fs.readdirSync(dir)) {
+      if (!/\.(zip|exe)$/i.test(name)) continue;
+      const full = path.join(dir, name);
+      const st = fs.statSync(full);
+      if (!st.isFile()) continue;
+      items.push({
+        name,
+        path: `/releases/${name}`,
+        sizeMb: Math.round((st.size / (1024 * 1024)) * 100) / 100,
+      });
+    }
+  } catch {
+    /* ignore */
+  }
+  items.sort((a, b) => a.name.localeCompare(b.name));
+  return items;
+}
+
+export async function GET(req: Request) {
   const rel = await getOrCreate();
+  const url = new URL(req.url);
+  const origin = url.origin;
+  const artifacts = listBundledArtifacts();
+
   return NextResponse.json({
     version: rel.version,
     downloadUrl: rel.downloadUrl,
     notes: rel.notes,
     mandatory: rel.mandatory,
+    autoUpdateEnabled: (rel as any).autoUpdateEnabled ?? false,
+    autoUpdateHour: (rel as any).autoUpdateHour ?? 4,
+    autoUpdateMinute: (rel as any).autoUpdateMinute ?? 0,
+    lastAutoUpdateAt: (rel as any).lastAutoUpdateAt ?? null,
+    artifacts,
+    suggestedUrls: artifacts.map((a) => `${origin}${a.path}`),
   });
 }
 
@@ -29,21 +64,20 @@ export async function PUT(req: Request) {
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
+  const data = {
+    version: String(body.version || "1.2.0"),
+    downloadUrl: String(body.downloadUrl || ""),
+    notes: body.notes ? String(body.notes) : null,
+    mandatory: !!body.mandatory,
+    autoUpdateEnabled: !!body.autoUpdateEnabled,
+    autoUpdateHour: Number(body.autoUpdateHour ?? 4),
+    autoUpdateMinute: Number(body.autoUpdateMinute ?? 0),
+  };
+
   const rel = await prisma.appRelease.upsert({
     where: { id: "current" },
-    create: {
-      id: "current",
-      version: String(body.version || "1.2.0"),
-      downloadUrl: String(body.downloadUrl || ""),
-      notes: body.notes ? String(body.notes) : null,
-      mandatory: !!body.mandatory,
-    },
-    update: {
-      version: String(body.version || "1.2.0"),
-      downloadUrl: String(body.downloadUrl || ""),
-      notes: body.notes ? String(body.notes) : null,
-      mandatory: !!body.mandatory,
-    },
+    create: { id: "current", ...data },
+    update: data,
   });
   return NextResponse.json({ ok: true, release: rel });
 }
