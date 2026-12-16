@@ -16,6 +16,8 @@ type ClientRow = {
   diskAlert?: string | null;
   destination?: string | null;
   retention?: number | null;
+  retentionFiles?: number | null;
+  retentionDatabases?: number | null;
   backupFilesCount?: number | null;
   sourcesCount: number;
   databasesCount: number;
@@ -237,7 +239,7 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
               )}
             </div>
             <div>
-              Arquivos: <b>{c.backupFilesCount ?? "—"}</b> · Retencao: <b>{c.retention ?? "—"}</b>
+              Arquivos ZIP: <b>{c.backupFilesCount ?? "—"}</b> · Ret. arq: <b>{c.retentionFiles ?? c.retention ?? "—"}</b> · Ret. bancos: <b>{c.retentionDatabases ?? c.retention ?? "—"}</b>
             </div>
             <div>
               Disco:{" "}

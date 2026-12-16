@@ -93,7 +93,17 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
           <div className="muted">Arquivos no destino</div>
           <div className="stat-value">{filesCount}</div>
           <div className="muted" style={{ fontSize: 13 }}>
-            Retencao: {client.retention ?? "—"}
+            Ret. arq: {(() => {
+              try {
+                const cfg = client.configJson ? JSON.parse(client.configJson) : null;
+                return cfg?.retention_files_days ?? client.retention ?? "—";
+              } catch { return client.retention ?? "—"; }
+            })()} · Ret. bancos: {(() => {
+              try {
+                const cfg = client.configJson ? JSON.parse(client.configJson) : null;
+                return cfg?.retention_databases_days ?? client.retention ?? "—";
+              } catch { return client.retention ?? "—"; }
+            })()}
             {totalSizeMb > 0 ? ` · ~${totalSizeMb.toFixed(1)} MB` : ""}
           </div>
         </div>

@@ -28,6 +28,8 @@ export async function POST(req: Request) {
     const databasesCount = Number(body.databasesCount || 0);
     const destination = body.destination ? String(body.destination).slice(0, 500) : null;
     const retention = body.retention != null ? Number(body.retention) : null;
+    const retentionFiles = body.retention_files != null ? Number(body.retention_files) : (body.retention_files_days != null ? Number(body.retention_files_days) : null);
+    const retentionDatabases = body.retention_databases != null ? Number(body.retention_databases) : (body.retention_databases_days != null ? Number(body.retention_databases_days) : null);
 
     // --- inventario de arquivos ---
     const rawFiles = Array.isArray(body.backupFiles) ? body.backupFiles : [];
@@ -48,6 +50,12 @@ export async function POST(req: Request) {
     configObj.backupFilesCount = backupFilesCount;
     if (retention != null && !Number.isNaN(retention)) {
       configObj.retention_days = retention;
+    }
+    if (retentionFiles != null && !Number.isNaN(retentionFiles)) {
+      configObj.retention_files_days = retentionFiles;
+    }
+    if (retentionDatabases != null && !Number.isNaN(retentionDatabases)) {
+      configObj.retention_databases_days = retentionDatabases;
     }
     const configJson = JSON.stringify(configObj).slice(0, 50000);
 

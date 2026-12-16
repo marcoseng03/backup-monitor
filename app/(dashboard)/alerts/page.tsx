@@ -28,6 +28,8 @@ export default function AlertsPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [unread, setUnread] = useState(0);
+  const [pushMsg, setPushMsg] = useState("");
+
 
   const load = useCallback(async () => {
     const res = await fetch("/api/alerts", { cache: "no-store" });
@@ -65,12 +67,70 @@ export default function AlertsPage() {
     load();
   }
 
+  async function enablePush() {
+    try {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        setPushMsg("Este navegador nao suporta notificacoes push.");
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setPushMsg("Permissao negada. Ative nas configuracoes do Chrome/Android.");
+        return;
+      }
+      const info = await fetch("/api/push/subscribe").then((r) => r.json());
+      if (!info.configured || !info.publicKey) {
+        setPushMsg(
+          "Servidor sem chaves VAPID. Configure VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY no Vercel."
+        );
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (existing) {
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subscription: existing.toJSON() }),
+        });
+        setPushMsg("Notificacoes ja estavam ativas neste dispositivo.");
+        return;
+      }
+      const urlBase64ToUint8Array = (base64String: string) => {
+        const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+        const raw = window.atob(base64);
+        const out = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i);
+        return out;
+      };
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(info.publicKey),
+      });
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription: sub.toJSON() }),
+      });
+      setPushMsg("Notificacoes ativadas neste aparelho.");
+    } catch (e: any) {
+      setPushMsg("Falha ao ativar: " + (e?.message || e));
+    }
+  }
+
   return (
     <div>
       <h1>Alertas</h1>
       <p className="muted">
         {unread} nao lido(s). Gerados a partir dos heartbeats dos clientes (disco, backup, licenca).
       </p>
+      <div className="entity-actions" style={{ marginBottom: 12 }}>
+        <button type="button" onClick={enablePush}>
+          Ativar notificacoes neste aparelho
+        </button>
+      </div>
+      {pushMsg && <div className="alert ok">{pushMsg}</div>}
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Metricas</h2>

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { sendPushToAll } from "@/lib/push";
 
 async function recentDuplicate(clientId: string | null, type: string, minutes = 60) {
   const since = new Date(Date.now() - minutes * 60 * 1000);
@@ -87,5 +88,20 @@ export async function evaluateClientAlerts(client: {
     }
   }
 
+  // Notificacoes push (Android/Chrome PWA)
+  if (created.length) {
+    try {
+      const last = created[created.length - 1];
+      await sendPushToAll(
+        "Backup Monitor",
+        `${client.displayName}: ${created.join(", ")}`,
+        "/alerts"
+      );
+    } catch (e) {
+      console.error("PUSH_ALERT", e);
+    }
+  }
+
   return created;
 }
+
