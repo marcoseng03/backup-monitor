@@ -22,7 +22,7 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Falha no login");
+        setError((data.error || "Falha no login") + (data.code ? ` [${data.code}]` : "") + (data.hostHint ? ` (host: ${data.hostHint})` : ""));
         return;
       }
       router.push("/dashboard");
