@@ -14,6 +14,8 @@ model AdminUser {
   email        String   @unique
   passwordHash String
   name         String   @default("Administrador")
+  role         String   @default("admin") // admin | operator | viewer
+  active       Boolean  @default(true)
   createdAt    DateTime @default(now())
 }
 

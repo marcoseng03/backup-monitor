@@ -96,7 +96,7 @@ export async function POST(req: Request) {
     }
 
     try {
-      await createSession(user.id, user.email);
+      await createSession(user.id, user.email, (user as any).role || "admin");
     } catch (e: any) {
       console.error("LOGIN_SESSION_ERROR", e);
       return NextResponse.json(
