@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { isOnline, diskAlert } from "@/lib/agent-auth";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ function inventoryFromClient(c: any) {
 }
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requireRole("viewer");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const clients = await prisma.client.findMany({

@@ -28,6 +28,10 @@ export async function POST(req: Request) {
     const databasesCount = Number(body.databasesCount || 0);
     const destination = body.destination ? String(body.destination).slice(0, 500) : null;
     const retention = body.retention != null ? Number(body.retention) : null;
+    const trialActive = body.trialActive === true || body.trial_active === true;
+    const trialDaysLeft = body.trialDaysLeft != null ? Number(body.trialDaysLeft) : (body.trial_days_left != null ? Number(body.trial_days_left) : null);
+    const licenseMode = body.licenseMode || body.license_mode || null;
+
     const retentionFiles = body.retention_files != null ? Number(body.retention_files) : (body.retention_files_days != null ? Number(body.retention_files_days) : null);
     const retentionDatabases = body.retention_databases != null ? Number(body.retention_databases) : (body.retention_databases_days != null ? Number(body.retention_databases_days) : null);
 
@@ -54,6 +58,10 @@ export async function POST(req: Request) {
     if (retentionFiles != null && !Number.isNaN(retentionFiles)) {
       configObj.retention_files_days = retentionFiles;
     }
+    if (licenseMode) configObj.licenseMode = licenseMode;
+    configObj.trialActive = trialActive;
+    if (trialDaysLeft != null && !Number.isNaN(trialDaysLeft)) configObj.trialDaysLeft = trialDaysLeft;
+
     if (retentionDatabases != null && !Number.isNaN(retentionDatabases)) {
       configObj.retention_databases_days = retentionDatabases;
     }

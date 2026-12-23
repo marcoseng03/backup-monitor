@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -148,7 +148,7 @@ const SEED = [
 ];
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   let presets = await prisma.configPreset.findMany({ orderBy: { name: "asc" } });
@@ -181,7 +181,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));
@@ -206,7 +206,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
   const url = new URL(req.url);
   const id = url.searchParams.get("id");

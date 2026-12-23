@@ -18,6 +18,10 @@ type ClientRow = {
   retention?: number | null;
   retentionFiles?: number | null;
   retentionDatabases?: number | null;
+  trialActive?: boolean;
+  trialDaysLeft?: number | null;
+  licenseMode?: string | null;
+
   backupFilesCount?: number | null;
   sourcesCount: number;
   databasesCount: number;
@@ -206,6 +210,39 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
         <div className="alert danger">Um ou mais clientes com pouco espaco no destino do backup.</div>
       )}
 
+      <div className="card">
+        <h2 style={{ marginTop: 0, fontSize: 16 }}>Espaco livre por cliente (clique para abrir)</h2>
+        <div className="chart-bars">
+          {clients
+            .filter((c) => c.diskFreeGb != null)
+            .slice(0, 15)
+            .map((c) => {
+              const free = Number(c.diskFreeGb) || 0;
+              const total = Number(c.diskTotalGb) || 1;
+              const pct = Math.max(2, Math.min(100, (free / Math.max(total, 0.01)) * 100));
+              return (
+                <button
+                  key={`bar-${c.id}`}
+                  type="button"
+                  className="chart-bar-row"
+                  onClick={() => {
+                    window.location.href = `/clients/${c.id}`;
+                  }}
+                >
+                  <span className="chart-bar-label">{c.displayName}</span>
+                  <span className="chart-bar-track">
+                    <span className="chart-bar-fill" style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="chart-bar-val">{free.toFixed(1)} GB</span>
+                </button>
+              );
+            })}
+          {clients.filter((c) => c.diskFreeGb != null).length === 0 && (
+            <p className="muted">Sem dados de disco ainda.</p>
+          )}
+        </div>
+      </div>
+
       {slice.length === 0 && <div className="card muted">Nenhum cliente encontrado.</div>}
 
       {slice.map((c) => (
@@ -222,6 +259,8 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
             </div>
             <span className={`badge ${c.online ? "ok" : "muted"}`}>
               {c.online ? "App online" : "App offline"}
+                {c.trialActive ? ` · trial ${c.trialDaysLeft ?? "?"}d` : ""}
+                {c.licenseMode === "licensed" ? " · licenciado" : ""}
             </span>
           </div>
           <div className="entity-meta">

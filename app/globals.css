@@ -409,3 +409,47 @@ th, td {
 .remote-tab:disabled {
   opacity: 0.4;
 }
+
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 800px) {
+  .grid-3 { grid-template-columns: 1fr; }
+}
+.chart-bars { display: flex; flex-direction: column; gap: 8px; }
+.chart-bar-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 1.2fr) 2fr auto;
+  gap: 10px;
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  padding: 6px 4px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.chart-bar-row:hover { background: var(--panel2); }
+.chart-bar-label {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chart-bar-track {
+  height: 10px;
+  background: var(--panel2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.chart-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #1f6aa5, #1abc9c);
+  border-radius: 999px;
+}
+.chart-bar-val { font-size: 12px; color: var(--muted); white-space: nowrap; }

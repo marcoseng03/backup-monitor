@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 type Ctx = { params: { id: string } };
 
@@ -8,7 +8,7 @@ const ALLOWED = new Set(["run_backup", "apply_config", "sync_now", "update_app"]
 
 /** Agenda comando remoto para o agente (ex: run_backup). */
 export async function POST(req: Request, { params }: Ctx) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));

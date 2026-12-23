@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { makePayload, signPayload, randomPublicId } from "@/lib/license-crypto";
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const licenses = await prisma.license.findMany({
@@ -18,7 +18,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   try {

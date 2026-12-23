@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  * body: { clientId?: string, all?: boolean }
  */
 export async function POST(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("admin");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const body = await req.json().catch(() => ({}));

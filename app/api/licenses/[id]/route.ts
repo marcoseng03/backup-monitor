@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { makePayload, signPayload } from "@/lib/license-crypto";
 
 type Ctx = { params: { id: string } };
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const body = await req.json();
@@ -115,7 +115,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function GET(_req: Request, { params }: Ctx) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const license = await prisma.license.findUnique({
@@ -127,7 +127,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const admin = await requireAdmin();
+  const admin = await requireRole("operator");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   const license = await prisma.license.findUnique({ where: { id: params.id } });
