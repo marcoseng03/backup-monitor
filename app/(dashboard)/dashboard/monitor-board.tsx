@@ -243,6 +243,109 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
         </div>
       </div>
 
+      <div className="grid-3" style={{ marginBottom: 16 }}>
+        <div className="card" style={{ margin: 0 }}>
+          <h2 style={{ marginTop: 0, fontSize: 15 }}>Status do app</h2>
+          <div className="chart-bars">
+            {(() => {
+              const on = clients.filter((c) => c.online).length;
+              const off = clients.length - on;
+              const max = Math.max(on, off, 1);
+              return (
+                <>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">Online</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(on / max) * 100}%`, background: "#1abc9c" }} />
+                    </span>
+                    <span className="chart-bar-val">{on}</span>
+                  </div>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">Offline</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(off / max) * 100}%`, background: "#7f8c8d" }} />
+                    </span>
+                    <span className="chart-bar-val">{off}</span>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+        <div className="card" style={{ margin: 0 }}>
+          <h2 style={{ marginTop: 0, fontSize: 15 }}>Ultimo backup</h2>
+          <div className="chart-bars">
+            {(() => {
+              const ok = clients.filter((c) => c.lastBackupOk === true).length;
+              const fail = clients.filter((c) => c.lastBackupOk === false).length;
+              const none = clients.filter((c) => c.lastBackupOk == null).length;
+              const max = Math.max(ok, fail, none, 1);
+              return (
+                <>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">OK</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(ok / max) * 100}%`, background: "#27ae60" }} />
+                    </span>
+                    <span className="chart-bar-val">{ok}</span>
+                  </div>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">Falha</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(fail / max) * 100}%`, background: "#e74c3c" }} />
+                    </span>
+                    <span className="chart-bar-val">{fail}</span>
+                  </div>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">Sem dado</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(none / max) * 100}%`, background: "#95a5a6" }} />
+                    </span>
+                    <span className="chart-bar-val">{none}</span>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+        <div className="card" style={{ margin: 0 }}>
+          <h2 style={{ marginTop: 0, fontSize: 15 }}>Licenca / trial</h2>
+          <div className="chart-bars">
+            {(() => {
+              const lic = clients.filter((c) => c.licenseMode === "licensed").length;
+              const trial = clients.filter((c) => c.trialActive).length;
+              const other = clients.length - lic - trial;
+              const max = Math.max(lic, trial, other, 1);
+              return (
+                <>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">Licenciado</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(lic / max) * 100}%` }} />
+                    </span>
+                    <span className="chart-bar-val">{lic}</span>
+                  </div>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">Trial</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(trial / max) * 100}%`, background: "#f39c12" }} />
+                    </span>
+                    <span className="chart-bar-val">{trial}</span>
+                  </div>
+                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                    <span className="chart-bar-label">Outros</span>
+                    <span className="chart-bar-track">
+                      <span className="chart-bar-fill" style={{ width: `${(Math.max(other, 0) / max) * 100}%`, background: "#7f8c8d" }} />
+                    </span>
+                    <span className="chart-bar-val">{Math.max(other, 0)}</span>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      </div>
+
       {slice.length === 0 && <div className="card muted">Nenhum cliente encontrado.</div>}
 
       {slice.map((c) => (

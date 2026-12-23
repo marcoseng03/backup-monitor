@@ -453,3 +453,14 @@ th, td {
   border-radius: 999px;
 }
 .chart-bar-val { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.nav-role {
+  margin-left: auto;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--panel2);
+}
