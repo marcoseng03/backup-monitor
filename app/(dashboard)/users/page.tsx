@@ -9,6 +9,7 @@ type User = {
   name: string;
   role: string;
   active: boolean;
+  isOwner?: boolean;
 };
 
 export default function UsersPage() {
@@ -129,21 +130,27 @@ export default function UsersPage() {
                 </span>
               </div>
               <div className="entity-actions">
-                <select
-                  value={u.role}
-                  onChange={(e) => setUserRole(u.id, e.target.value)}
-                  style={{ maxWidth: 140 }}
-                >
-                  <option value="viewer">viewer</option>
-                  <option value="operator">operator</option>
-                  <option value="admin">admin</option>
-                </select>
-                <button type="button" className="secondary" onClick={() => toggleActive(u.id, u.active)}>
-                  {u.active ? "Desativar" : "Ativar"}
-                </button>
-                <button type="button" className="danger" onClick={() => removeUser(u.id)}>
-                  Excluir
-                </button>
+                {u.isOwner ? (
+                  <span className="badge ok">Dono do sistema (protegido)</span>
+                ) : (
+                  <>
+                    <select
+                      value={u.role}
+                      onChange={(e) => setUserRole(u.id, e.target.value)}
+                      style={{ maxWidth: 140 }}
+                    >
+                      <option value="viewer">viewer</option>
+                      <option value="operator">operator</option>
+                      <option value="admin">admin</option>
+                    </select>
+                    <button type="button" className="secondary" onClick={() => toggleActive(u.id, u.active)}>
+                      {u.active ? "Desativar" : "Ativar"}
+                    </button>
+                    <button type="button" className="danger" onClick={() => removeUser(u.id)}>
+                      Excluir
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))}

@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole, hashPassword, isStrongPassword } from "@/lib/auth";
 
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || "marcosg13@gmail.com").toLowerCase();
+
+function isOwnerEmail(email: string | null | undefined) {
+  return (email || "").toLowerCase() === OWNER_EMAIL;
+}
+
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -19,7 +26,10 @@ export async function GET() {
       createdAt: true,
     },
   });
-  return NextResponse.json({ users });
+  return NextResponse.json({
+    users: users.map((u) => ({ ...u, isOwner: isOwnerEmail(u.email) })),
+    ownerEmail: OWNER_EMAIL,
+  });
 }
 
 export async function POST(req: Request) {
@@ -61,6 +71,18 @@ export async function PATCH(req: Request) {
   const id = String(body.id || "");
   if (!id) return NextResponse.json({ error: "id obrigatorio" }, { status: 400 });
 
+  const target = await prisma.adminUser.findUnique({ where: { id } });
+  if (!target) return NextResponse.json({ error: "Usuario nao encontrado" }, { status: 404 });
+  if (isOwnerEmail(target.email)) {
+    // Dono: nao desativa, nao rebaixa role, nao exclui (delete e outra rota)
+    if (body.active === false) {
+      return NextResponse.json({ error: "O usuario dono nao pode ser desativado." }, { status: 403 });
+    }
+    if (body.role && body.role !== "admin") {
+      return NextResponse.json({ error: "O usuario dono deve permanecer como admin." }, { status: 403 });
+    }
+  }
+
   const data: any = {};
   if (body.name != null) data.name = String(body.name);
   if (body.role && ["admin", "operator", "viewer"].includes(body.role)) data.role = body.role;
@@ -86,6 +108,11 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url);
   const id = url.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id obrigatorio" }, { status: 400 });
+  const target = await prisma.adminUser.findUnique({ where: { id } });
+  if (!target) return NextResponse.json({ error: "Usuario nao encontrado" }, { status: 404 });
+  if (isOwnerEmail(target.email)) {
+    return NextResponse.json({ error: "O usuario dono do sistema nao pode ser excluido." }, { status: 403 });
+  }
   if (id === admin.id) {
     return NextResponse.json({ error: "Nao e permitido excluir a si mesmo" }, { status: 400 });
   }
