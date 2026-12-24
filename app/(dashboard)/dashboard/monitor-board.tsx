@@ -13,6 +13,7 @@ type ClientRow = {
   lastBackupAt?: string | null;
   lastBackupOk?: boolean | null;
   diskFreeGb?: number | null;
+  diskTotalGb?: number | null;
   diskAlert?: string | null;
   destination?: string | null;
   retention?: number | null;
