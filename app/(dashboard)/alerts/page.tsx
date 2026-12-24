@@ -1,5 +1,7 @@
 "use client";
 
+import { RoleGate } from "@/app/components/role-gate";
+
 import { useCallback, useEffect, useState } from "react";
 
 type Alert = {
@@ -44,7 +46,9 @@ export default function AlertsPage() {
   useEffect(() => {
     load();
     const t = setInterval(load, 20000);
-    return () => clearInterval(t);
+    return (
+    <RoleGate minRole="viewer">
+    ) => clearInterval(t);
   }, [load]);
 
   async function markAll() {
@@ -220,5 +224,6 @@ export default function AlertsPage() {
         </div>
       ))}
     </div>
+    </RoleGate>
   );
 }

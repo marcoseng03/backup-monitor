@@ -1,5 +1,7 @@
 "use client";
 
+import { RoleGate } from "@/app/components/role-gate";
+
 import { useCallback, useEffect, useState } from "react";
 import { UiModal } from "@/app/components/ui-modal";
 
@@ -77,6 +79,8 @@ export default function UsersPage() {
   }
 
   return (
+    <RoleGate minRole="admin">
+    
     <div>
       <h1>Usuarios e perfis</h1>
       <p className="muted">
@@ -161,5 +165,6 @@ export default function UsersPage() {
         <UiModal open title={modal.title} message={modal.message} onlyOk onClose={() => setModal(null)} />
       )}
     </div>
+    </RoleGate>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { RoleGate } from "@/app/components/role-gate";
+
 import { useEffect, useMemo, useState } from "react";
 
 type Activation = {
@@ -206,6 +208,8 @@ export default function LicensesPage() {
   }
 
   return (
+    <RoleGate minRole="operator">
+    
     <div>
       <h1>Licencas</h1>
       <p className="muted">Gere, visualize, copie, edite ou exclua. A chave BS-1... fica salva no banco.</p>
@@ -388,5 +392,6 @@ export default function LicensesPage() {
         </div>
       )}
     </div>
+    </RoleGate>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { RoleGate } from "@/app/components/role-gate";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { UiModal } from "@/app/components/ui-modal";
 
@@ -332,6 +334,8 @@ export default function RemoteConfigPage() {
   }
 
   return (
+    <RoleGate minRole="operator">
+    
     <div>
       <h1>Configuracao remota</h1>
       <p className="muted">
@@ -832,5 +836,6 @@ export default function RemoteConfigPage() {
         <UiModal open title={modal.title} message={modal.message} onlyOk onClose={() => setModal(null)} />
       )}
     </div>
+    </RoleGate>
   );
 }
