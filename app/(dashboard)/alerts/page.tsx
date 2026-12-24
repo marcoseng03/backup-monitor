@@ -46,9 +46,7 @@ export default function AlertsPage() {
   useEffect(() => {
     load();
     const t = setInterval(load, 20000);
-    return (
-    <RoleGate minRole="viewer">
-    ) => clearInterval(t);
+    return () => clearInterval(t);
   }, [load]);
 
   async function markAll() {
@@ -124,6 +122,7 @@ export default function AlertsPage() {
   }
 
   return (
+    <RoleGate minRole="viewer">
     <div>
       <h1>Alertas</h1>
       <p className="muted">
