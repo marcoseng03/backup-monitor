@@ -49,6 +49,8 @@ function fmt(iso?: string | null) {
 
 export function MonitorBoard() {
   const [clients, setClients] = useState<ClientRow[]>([]);
+  const [focusFilter, setFocusFilter] = useState<string | null>(null);
+  const [focusDetail, setFocusDetail] = useState<string>("");
   const [stats, setStats] = useState({ total: 0, online: 0, offline: 0, diskAlerts: 0 });
   const [updatedAt, setUpdatedAt] = useState("");
   const [error, setError] = useState("");
@@ -90,16 +92,32 @@ export function MonitorBoard() {
     return () => clearInterval(t);
   }, [load]);
 
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    if (!s) return clients;
-    return clients.filter((c) => {
-      const blob = `${c.displayName} ${c.machineName || ""} ${c.license?.customerName || ""} ${c.destination || ""}`.toLowerCase();
-      return blob.includes(s);
-    });
-  }, [clients, q]);
 
-  useEffect(() => setPage(0), [q]);
+  const matchesFocus = (c: ClientRow, f: string | null) => {
+    if (!f) return true;
+    if (f === "online") return !!c.online;
+    if (f === "offline") return !c.online;
+    if (f === "ok") return c.lastBackupOk === true;
+    if (f === "fail") return c.lastBackupOk === false;
+    if (f === "nodata") return c.lastBackupOk == null;
+    if (f === "trial") return !!c.trialActive;
+    if (f === "licensed") return c.licenseMode === "licensed";
+    if (f === "disk") return c.diskFreeGb != null;
+    if (f === "disk_low") return c.diskAlert || (c.diskFreeGb != null && c.diskFreeGb < 5);
+    return true;
+  };
+
+  const filtered = useMemo(() => {
+    const query = (q || "").trim().toLowerCase();
+    return clients.filter((c) => {
+      if (!matchesFocus(c, focusFilter)) return false;
+      if (!query) return true;
+      const blob = `${c.displayName} ${c.machineName || ""} ${c.license?.customerName || ""}`.toLowerCase();
+      return blob.includes(query);
+    });
+  }, [clients, focusFilter, q]);
+
+  useEffect(() => setPage(0), [q, focusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
@@ -254,20 +272,20 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
               const max = Math.max(on, off, 1);
               return (
                 <>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter("online"); setFocusDetail("App online — enviou sinal nos ultimos ~2 min"); }}>
                     <span className="chart-bar-label">Online</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(on / max) * 100}%`, background: "#1abc9c" }} />
                     </span>
                     <span className="chart-bar-val">{on}</span>
-                  </div>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  </button>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter("offline"); setFocusDetail("App offline — sem sinal recente do Backup System"); }}>
                     <span className="chart-bar-label">Offline</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(off / max) * 100}%`, background: "#7f8c8d" }} />
                     </span>
                     <span className="chart-bar-val">{off}</span>
-                  </div>
+                  </button>
                 </>
               );
             })()}
@@ -283,27 +301,27 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
               const max = Math.max(ok, fail, none, 1);
               return (
                 <>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter("ok"); setFocusDetail("Ultimo backup concluido com sucesso"); }}>
                     <span className="chart-bar-label">OK</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(ok / max) * 100}%`, background: "#27ae60" }} />
                     </span>
                     <span className="chart-bar-val">{ok}</span>
-                  </div>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  </button>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter("fail"); setFocusDetail("Ultimo backup falhou — verificar logs no cliente"); }}>
                     <span className="chart-bar-label">Falha</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(fail / max) * 100}%`, background: "#e74c3c" }} />
                     </span>
                     <span className="chart-bar-val">{fail}</span>
-                  </div>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  </button>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter("nodata"); setFocusDetail("Ainda sem registro de backup neste monitor"); }}>
                     <span className="chart-bar-label">Sem dado</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(none / max) * 100}%`, background: "#95a5a6" }} />
                     </span>
                     <span className="chart-bar-val">{none}</span>
-                  </div>
+                  </button>
                 </>
               );
             })()}
@@ -319,33 +337,58 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
               const max = Math.max(lic, trial, other, 1);
               return (
                 <>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter("licensed"); setFocusDetail("Clientes com licenca ativa"); }}>
                     <span className="chart-bar-label">Licenciado</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(lic / max) * 100}%` }} />
                     </span>
                     <span className="chart-bar-val">{lic}</span>
-                  </div>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  </button>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter("trial"); setFocusDetail("Clientes em periodo de teste"); }}>
                     <span className="chart-bar-label">Trial</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(trial / max) * 100}%`, background: "#f39c12" }} />
                     </span>
                     <span className="chart-bar-val">{trial}</span>
-                  </div>
-                  <div className="chart-bar-row" style={{ cursor: "default" }}>
+                  </button>
+                  <button type="button" className="chart-bar-row" onClick={() => { setFocusFilter(null); setFocusDetail("Demais clientes"); }}>
                     <span className="chart-bar-label">Outros</span>
                     <span className="chart-bar-track">
                       <span className="chart-bar-fill" style={{ width: `${(Math.max(other, 0) / max) * 100}%`, background: "#7f8c8d" }} />
                     </span>
                     <span className="chart-bar-val">{Math.max(other, 0)}</span>
-                  </div>
+                  </button>
                 </>
               );
             })()}
           </div>
         </div>
       </div>
+
+      
+      {focusFilter && (
+        <div className="card focus-panel">
+          <div className="title-row">
+            <strong>Detalhe: {focusDetail || focusFilter}</strong>
+            <button type="button" className="secondary" onClick={() => { setFocusFilter(null); setFocusDetail(""); }}>
+              Limpar filtro
+            </button>
+          </div>
+          <p className="muted" style={{ marginBottom: 8 }}>
+            {filtered.length} cliente(s) neste grupo. Clique em um nome para abrir.
+          </p>
+          <ul className="focus-list">
+            {filtered.slice(0, 20).map((c) => (
+              <li key={`f-${c.id}`}>
+                <Link href={`/clients/${c.id}`}>{c.displayName}</Link>
+                <span className="muted"> · {c.online ? "online" : "offline"}</span>
+                {c.lastBackupOk === false && <span className="badge danger">falha</span>}
+                {c.trialActive && <span className="badge warn">trial</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {slice.length === 0 && <div className="card muted">Nenhum cliente encontrado.</div>}
 

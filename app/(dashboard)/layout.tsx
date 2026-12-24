@@ -18,6 +18,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <nav className="nav">
         <span className="brand">Backup Monitor</span>
         {showView && <Link href="/dashboard">Monitor</Link>}
+        {showView && <Link href="/tv">Modo TV</Link>}
         {showLicenses && <Link href="/licenses">Licencas</Link>}
         {showView && <Link href="/clients">Clientes</Link>}
         {showRemote && <Link href="/remote">Remoto</Link>}
