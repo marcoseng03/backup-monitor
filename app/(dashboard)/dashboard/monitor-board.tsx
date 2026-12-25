@@ -57,6 +57,20 @@ export function MonitorBoard() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  /** 0 = so manual | segundos entre polls */
+  const [refreshSec, setRefreshSec] = useState<number>(() => {
+    if (typeof window === "undefined") return 30;
+    const v = Number(localStorage.getItem("monitor_refresh_sec"));
+    return Number.isFinite(v) ? v : 30;
+  });
+  const [sortBy, setSortBy] = useState<string>(() => {
+    if (typeof window === "undefined") return "name";
+    return localStorage.getItem("monitor_sort_by") || "name";
+  });
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(() => {
+    if (typeof window === "undefined") return "asc";
+    return (localStorage.getItem("monitor_sort_dir") as "asc" | "desc") || "asc";
+  });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [modal, setModal] = useState<{
     title: string;
@@ -88,9 +102,21 @@ export function MonitorBoard() {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 10000);
-    return () => clearInterval(t);
   }, [load]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("monitor_refresh_sec", String(refreshSec));
+      localStorage.setItem("monitor_sort_by", sortBy);
+      localStorage.setItem("monitor_sort_dir", sortDir);
+    } catch {}
+  }, [refreshSec, sortBy, sortDir]);
+
+  useEffect(() => {
+    if (!refreshSec || refreshSec <= 0) return;
+    const t = setInterval(load, refreshSec * 1000);
+    return () => clearInterval(t);
+  }, [load, refreshSec]);
 
 
   const matchesFocus = (c: ClientRow, f: string | null) => {
@@ -109,15 +135,58 @@ export function MonitorBoard() {
 
   const filtered = useMemo(() => {
     const query = (q || "").trim().toLowerCase();
-    return clients.filter((c) => {
+    let list = clients.filter((c) => {
       if (!matchesFocus(c, focusFilter)) return false;
       if (!query) return true;
       const blob = `${c.displayName} ${c.machineName || ""} ${c.license?.customerName || ""}`.toLowerCase();
       return blob.includes(query);
     });
-  }, [clients, focusFilter, q]);
 
-  useEffect(() => setPage(0), [q, focusFilter]);
+    const dir = sortDir === "asc" ? 1 : -1;
+    const statusRank = (c: ClientRow) => {
+      if (c.lastBackupOk === false) return 0;
+      if (c.diskAlert || (c.diskFreeGb != null && c.diskFreeGb < 5)) return 1;
+      if (!c.online) return 2;
+      if (c.lastBackupOk == null) return 3;
+      return 4;
+    };
+    list = [...list].sort((a, b) => {
+      let cmp = 0;
+      switch (sortBy) {
+        case "status":
+          cmp = statusRank(a) - statusRank(b);
+          if (cmp === 0) cmp = (a.displayName || "").localeCompare(b.displayName || "", "pt-BR");
+          break;
+        case "online":
+          cmp = Number(b.online) - Number(a.online);
+          if (cmp === 0) cmp = (a.displayName || "").localeCompare(b.displayName || "", "pt-BR");
+          break;
+        case "backup": {
+          const ta = a.lastBackupAt ? new Date(a.lastBackupAt).getTime() : 0;
+          const tb = b.lastBackupAt ? new Date(b.lastBackupAt).getTime() : 0;
+          cmp = ta - tb;
+          break;
+        }
+        case "seen": {
+          const ta = a.lastSeenAt ? new Date(a.lastSeenAt).getTime() : 0;
+          const tb = b.lastSeenAt ? new Date(b.lastSeenAt).getTime() : 0;
+          cmp = ta - tb;
+          break;
+        }
+        case "disk":
+          cmp = (a.diskFreeGb ?? 9999) - (b.diskFreeGb ?? 9999);
+          break;
+        case "name":
+        default:
+          cmp = (a.displayName || "").localeCompare(b.displayName || "", "pt-BR", { sensitivity: "base" });
+          break;
+      }
+      return cmp * dir;
+    });
+    return list;
+  }, [clients, focusFilter, q, sortBy, sortDir]);
+
+  useEffect(() => setPage(0), [q, focusFilter, sortBy, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
@@ -196,10 +265,46 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
           onChange={(e) => setQ(e.target.value)}
         />
         <button type="button" className="secondary" onClick={() => load()}>
-          Atualizar
+          Atualizar agora
+        </button>
+        <label className="toolbar-field">
+          <span>Auto-atualizar</span>
+          <select
+            value={refreshSec}
+            onChange={(e) => setRefreshSec(Number(e.target.value))}
+            title="Com muitos clientes, use 1–5 min ou so manual"
+          >
+            <option value={0}>So manual</option>
+            <option value={15}>A cada 15 s</option>
+            <option value={30}>A cada 30 s</option>
+            <option value={60}>A cada 1 min</option>
+            <option value={120}>A cada 2 min</option>
+            <option value={300}>A cada 5 min</option>
+          </select>
+        </label>
+        <label className="toolbar-field">
+          <span>Ordenar</span>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="name">Nome</option>
+            <option value="status">Status (criticos primeiro)</option>
+            <option value="online">Online / offline</option>
+            <option value="backup">Ultimo backup</option>
+            <option value="seen">Ultimo sinal</option>
+            <option value="disk">Espaco em disco</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          title="Inverter ordem"
+        >
+          {sortDir === "asc" ? "A → Z" : "Z → A"}
         </button>
         <span className="muted" style={{ fontSize: 13 }}>
-          {loading ? "Carregando..." : `Atualizado ${updatedAt}`}
+          {loading
+            ? "Carregando..."
+            : `Atualizado ${updatedAt}${refreshSec > 0 ? ` · auto ${refreshSec}s` : " · manual"}`}
         </span>
       </div>
       {error && <div className="alert danger">{error}</div>}

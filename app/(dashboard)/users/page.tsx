@@ -22,6 +22,9 @@ export default function UsersPage() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("viewer");
+  const [sortBy, setSortBy] = useState("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
   const [maxLicensesCreate, setMaxLicensesCreate] = useState<string>("0"); // "" = ilimitado
   const [modal, setModal] = useState<{ title: string; message: string } | null>(null);
   const [edit, setEdit] = useState<User | null>(null);
@@ -254,8 +257,30 @@ export default function UsersPage() {
 
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Lista</h2>
+          <div className="list-controls">
+            <label className="toolbar-field">
+              <span>Ordenar</span>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="name">Nome</option>
+                <option value="email">E-mail</option>
+                <option value="role">Perfil</option>
+                <option value="status">Ativo</option>
+              </select>
+            </label>
+            <button type="button" className="secondary" onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}>
+              {sortDir === "asc" ? "A → Z" : "Z → A"}
+            </button>
+          </div>
           <div className="stack-gap">
-            {users.map((u) => (
+            {([...users].sort((a, b) => {
+              const dir = sortDir === "asc" ? 1 : -1;
+              let cmp = 0;
+              if (sortBy === "email") cmp = a.email.localeCompare(b.email);
+              else if (sortBy === "role") cmp = a.role.localeCompare(b.role);
+              else if (sortBy === "status") cmp = Number(b.active) - Number(a.active);
+              else cmp = a.name.localeCompare(b.name, "pt-BR");
+              return cmp * dir;
+            })).map((u) => (
               <div className="entity-card" key={u.id}>
                 <div className="title-row">
                   <div>

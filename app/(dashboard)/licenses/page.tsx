@@ -44,6 +44,9 @@ export default function LicensesPage() {
   const [copyMsg, setCopyMsg] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const [sortBy, setSortBy] = useState("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
   const [myQuota, setMyQuota] = useState<{
     max: number | null;
     used: number;
@@ -65,13 +68,31 @@ export default function LicensesPage() {
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return licenses;
-    return licenses.filter((l) =>
-      `${l.customerName} ${l.customerEmail || ""} ${l.publicId} ${l.status}`.toLowerCase().includes(s)
-    );
-  }, [licenses, q]);
+    let list = !s
+      ? [...licenses]
+      : licenses.filter((l) =>
+          `${l.customerName} ${l.customerEmail || ""} ${l.publicId} ${l.status}`.toLowerCase().includes(s)
+        );
+    const dir = sortDir === "asc" ? 1 : -1;
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "status") cmp = (a.status || "").localeCompare(b.status || "");
+      else if (sortBy === "expires") {
+        cmp = new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime();
+      } else if (sortBy === "machines") {
+        cmp = (a.activations?.length || 0) - (b.activations?.length || 0);
+      } else if (sortBy === "created") {
+        cmp = 0; // fallback name
+        cmp = (a.customerName || "").localeCompare(b.customerName || "", "pt-BR");
+      } else {
+        cmp = (a.customerName || "").localeCompare(b.customerName || "", "pt-BR", { sensitivity: "base" });
+      }
+      return cmp * dir;
+    });
+    return list;
+  }, [licenses, q, sortBy, sortDir]);
 
-  useEffect(() => setPage(0), [q]);
+  useEffect(() => setPage(0), [q, sortBy, sortDir]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
@@ -251,6 +272,20 @@ export default function LicensesPage() {
     
     <div>
       <h1>Licencas</h1>
+      <div className="list-controls">
+        <label className="toolbar-field">
+          <span>Ordenar</span>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="name">Nome do cliente</option>
+            <option value="status">Status</option>
+            <option value="expires">Validade</option>
+            <option value="machines">Maquinas</option>
+          </select>
+        </label>
+        <button type="button" className="secondary" onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}>
+          {sortDir === "asc" ? "A → Z" : "Z → A"}
+        </button>
+      </div>
       {myQuota && (
         <p className="muted">
           Sua cota:{" "}

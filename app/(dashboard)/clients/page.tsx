@@ -24,6 +24,9 @@ export default function ClientsPage() {
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const [sortBy, setSortBy] = useState("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<{
     title: string;
@@ -68,11 +71,30 @@ export default function ClientsPage() {
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return clients;
-    return clients.filter((c) =>
-      `${c.displayName} ${c.machineName || ""} ${c.destination || ""}`.toLowerCase().includes(s)
-    );
-  }, [clients, q]);
+    let list = !s
+      ? [...clients]
+      : clients.filter((c) =>
+          `${c.displayName} ${c.machineName || ""} ${c.destination || ""}`.toLowerCase().includes(s)
+        );
+    const dir = sortDir === "asc" ? 1 : -1;
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "online") cmp = Number(!!(b as any).online) - Number(!!(a as any).online);
+      else if (sortBy === "backup") {
+        const ta = (a as any).lastBackupAt ? new Date((a as any).lastBackupAt).getTime() : 0;
+        const tb = (b as any).lastBackupAt ? new Date((b as any).lastBackupAt).getTime() : 0;
+        cmp = ta - tb;
+      } else if (sortBy === "seen") {
+        const ta = (a as any).lastSeenAt ? new Date((a as any).lastSeenAt).getTime() : 0;
+        const tb = (b as any).lastSeenAt ? new Date((b as any).lastSeenAt).getTime() : 0;
+        cmp = ta - tb;
+      } else {
+        cmp = (a.displayName || "").localeCompare(b.displayName || "", "pt-BR");
+      }
+      return cmp * dir;
+    });
+    return list;
+  }, [clients, q, sortBy, sortDir]);
 
   useEffect(() => setPage(0), [q]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
@@ -84,7 +106,21 @@ export default function ClientsPage() {
       <p className="muted">Toque em um cliente para ver configuracao, arquivos e historico.</p>
 
       <div className="list-toolbar">
-        <input placeholder="Pesquisar..." value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="list-controls">
+        <label className="toolbar-field">
+          <span>Ordenar</span>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="name">Nome</option>
+            <option value="online">Online</option>
+            <option value="backup">Ultimo backup</option>
+            <option value="seen">Ultimo sinal</option>
+          </select>
+        </label>
+        <button type="button" className="secondary" onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}>
+          {sortDir === "asc" ? "A → Z" : "Z → A"}
+        </button>
+      </div>
+      <input placeholder="Pesquisar..." value={q} onChange={(e) => setQ(e.target.value)} />
         <button type="button" className="secondary" onClick={load}>
           Atualizar
         </button>

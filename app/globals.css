@@ -604,3 +604,36 @@ th, td {
   border: none;
   width: 100%;
 }
+
+.toolbar-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.toolbar-field select {
+  min-width: 120px;
+  max-width: 180px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: inherit;
+}
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+@media (max-width: 640px) {
+  .toolbar-field {
+    width: 100%;
+  }
+  .toolbar-field select {
+    flex: 1;
+    max-width: none;
+  }
+}

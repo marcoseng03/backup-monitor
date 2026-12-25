@@ -31,6 +31,10 @@ export default function AlertsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [unread, setUnread] = useState(0);
   const [pushMsg, setPushMsg] = useState("");
+  const [sortBy, setSortBy] = useState("date");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [refreshSec, setRefreshSec] = useState(30);
+
 
 
   const load = useCallback(async () => {
@@ -45,9 +49,13 @@ export default function AlertsPage() {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 20000);
-    return () => clearInterval(t);
   }, [load]);
+
+  useEffect(() => {
+    if (!refreshSec || refreshSec <= 0) return;
+    const t = setInterval(load, refreshSec * 1000);
+    return () => clearInterval(t);
+  }, [load, refreshSec]);
 
   async function markAll() {
     await fetch("/api/alerts", {
@@ -207,7 +215,37 @@ export default function AlertsPage() {
       </div>
 
       {alerts.length === 0 && <div className="card muted">Nenhum alerta ainda.</div>}
-      {alerts.map((a) => (
+      <div className="list-controls">
+        <label className="toolbar-field">
+          <span>Auto-atualizar</span>
+          <select value={refreshSec} onChange={(e) => setRefreshSec(Number(e.target.value))}>
+            <option value={0}>So manual</option>
+            <option value={15}>15 s</option>
+            <option value={30}>30 s</option>
+            <option value={60}>1 min</option>
+            <option value={120}>2 min</option>
+          </select>
+        </label>
+        <label className="toolbar-field">
+          <span>Ordenar</span>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="date">Data</option>
+            <option value="level">Nivel</option>
+            <option value="client">Cliente</option>
+          </select>
+        </label>
+        <button type="button" className="secondary" onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}>
+          {sortDir === "asc" ? "↑" : "↓"}
+        </button>
+      </div>
+      {[...alerts].sort((a, b) => {
+        const dir = sortDir === "asc" ? 1 : -1;
+        let cmp = 0;
+        if (sortBy === "level") cmp = String((a as any).level || "").localeCompare(String((b as any).level || ""));
+        else if (sortBy === "client") cmp = String((a as any).clientName || (a as any).message || "").localeCompare(String((b as any).clientName || (b as any).message || ""));
+        else cmp = new Date((a as any).createdAt || 0).getTime() - new Date((b as any).createdAt || 0).getTime();
+        return cmp * dir;
+      }).map((a) => (
         <div className="entity-card" key={a.id} style={{ opacity: a.read ? 0.7 : 1 }}>
           <div className="title-row">
             <strong>{a.title}</strong>
