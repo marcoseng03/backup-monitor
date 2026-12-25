@@ -651,3 +651,107 @@ th, td {
   text-align: center;
   font-size: 13px;
 }
+
+/* —— Menu compacto —— */
+.app-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.app-nav-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  flex-wrap: wrap;
+}
+.app-nav .brand {
+  font-weight: 700;
+  margin-right: auto;
+  text-decoration: none;
+  color: inherit;
+}
+.app-nav-inline {
+  display: none;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+@media (min-width: 900px) {
+  .app-nav-inline { display: flex; }
+}
+.app-nav-inline a {
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--muted);
+}
+.app-nav-inline a:hover,
+.app-nav-inline a.active {
+  color: #fff;
+  background: rgba(59, 130, 246, 0.2);
+}
+.app-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-nav-panel {
+  border-top: 1px solid var(--border);
+  padding: 14px 16px 18px;
+  background: rgba(15, 23, 42, 0.98);
+}
+.app-nav-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.app-nav-item {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  text-decoration: none;
+  color: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  background: rgba(30, 41, 59, 0.6);
+}
+.app-nav-item:hover,
+.app-nav-item.active {
+  border-color: rgba(59, 130, 246, 0.5);
+  background: rgba(59, 130, 246, 0.15);
+}
+.app-nav-panel-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.app-nav-monitor .app-nav-bar {
+  padding: 8px 14px;
+}
+.btn.tv-launch,
+a.btn.tv-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff !important;
+  font-weight: 700;
+  text-decoration: none;
+  border: none;
+  font-size: 14px;
+}
+.btn.tv-launch:hover { filter: brightness(1.08); }
+.tv-exit {
+  display: inline-flex;
+  padding: 6px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 13px;
+}

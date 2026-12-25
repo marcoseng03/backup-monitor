@@ -37,12 +37,51 @@ function fmt(iso?: string | null) {
   }
 }
 
+function daysUntil(iso?: string | null): number | null {
+  if (!iso) return null;
+  try {
+    const end = new Date(iso);
+    // normaliza para fim do dia local
+    const now = new Date();
+    const ms = end.getTime() - now.getTime();
+    return Math.ceil(ms / (1000 * 60 * 60 * 24));
+  } catch {
+    return null;
+  }
+}
+
+function licenseLabel(c: ClientRow): string {
+  if (c.trialActive) {
+    const d = c.trialDaysLeft;
+    if (d == null) return "Trial";
+    if (d <= 0) return "Trial expirado";
+    return `Trial · ${d} dia${d === 1 ? "" : "s"} restante${d === 1 ? "" : "s"}`;
+  }
+  const exp = c.license?.expiresAt;
+  const left = daysUntil(exp);
+  const status = c.license?.status || "";
+  if (status === "revoked") return "Revogada";
+  if (status === "expired" || (left != null && left < 0)) {
+    return left != null ? `Vencida ha ${Math.abs(left)} dia(s)` : "Vencida";
+  }
+  if (c.licenseMode === "licensed" || c.license) {
+    if (left == null) return "Licenciado";
+    if (left === 0) return "Vence hoje";
+    if (left === 1) return "Vence amanha (1 dia)";
+    return `Licenciado · ${left} dias restantes`;
+  }
+  if (c.licenseMode) return String(c.licenseMode);
+  return "Sem licenca";
+}
+
 function severity(c: ClientRow): "critical" | "warn" | "ok" {
   if (c.lastBackupOk === false) return "critical";
   if (c.diskAlert || (c.diskFreeGb != null && c.diskFreeGb < 5)) return "critical";
   if (!c.online) return "warn";
   if (c.trialActive && (c.trialDaysLeft ?? 99) <= 5) return "warn";
   if (c.license?.status && c.license.status !== "active") return "warn";
+  const licDays = daysUntil(c.license?.expiresAt);
+  if (licDays != null && licDays >= 0 && licDays <= 15) return "warn";
   if (c.lastBackupOk == null) return "warn";
   return "ok";
 }
@@ -107,6 +146,9 @@ export default function TvModePage() {
           </span>
         </div>
         <div className="tv-controls">
+          <Link href="/dashboard" className="tv-exit secondary">
+            Sair do modo TV
+          </Link>
           <label className="check-line">
             <input
               type="checkbox"
@@ -209,13 +251,15 @@ export default function TvModePage() {
             </div>
             <div className="tv-metric">
               <span className="label">Licenca</span>
-              <span className="value">
-                {current.licenseMode === "licensed"
-                  ? "Licenciado"
-                  : current.trialActive
-                    ? `Trial ${current.trialDaysLeft ?? "?"}d`
-                    : current.licenseMode || "—"}
-              </span>
+              <span className="value">{licenseLabel(current)}</span>
+              {current.license?.expiresAt && (
+                <span className="muted small">
+                  ate{" "}
+                  {new Date(current.license.expiresAt).toLocaleDateString("pt-BR", {
+                    timeZone: "America/Sao_Paulo",
+                  })}
+                </span>
+              )}
             </div>
             <div className="tv-metric">
               <span className="label">Destino</span>

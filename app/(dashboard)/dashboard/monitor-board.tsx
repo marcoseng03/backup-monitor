@@ -264,6 +264,9 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        <Link href="/tv" className="btn tv-launch">
+          Modo TV
+        </Link>
         <button type="button" className="secondary" onClick={() => load()}>
           Atualizar agora
         </button>
