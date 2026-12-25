@@ -164,10 +164,44 @@ export async function POST(req: Request) {
     }
 
     if (machineId && licenseId) {
-      await prisma.activation.updateMany({
-        where: { licenseId, machineId, active: true },
-        data: { lastSeenAt: now },
+      // Garante registro de uso da licenca nesta maquina (conta em Maquinas X/Y)
+      const existingAct = await prisma.activation.findUnique({
+        where: { licenseId_machineId: { licenseId, machineId } },
       });
+      if (existingAct) {
+        await prisma.activation.update({
+          where: { id: existingAct.id },
+          data: {
+            active: true,
+            lastSeenAt: now,
+            machineName: machineName || existingAct.machineName,
+          },
+        });
+      } else {
+        // respeita maxMachines: se lotado, nao cria nova, so atualiza lastSeen se ja havia
+        const lic = await prisma.license.findUnique({
+          where: { id: licenseId },
+          include: { activations: { where: { active: true } } },
+        });
+        if (lic) {
+          const used = lic.activations.length;
+          if (used < (lic.maxMachines || 1)) {
+            await prisma.activation.create({
+              data: {
+                licenseId,
+                machineId,
+                machineName: machineName || null,
+                active: true,
+                lastSeenAt: now,
+              },
+            });
+          }
+        }
+      }
+      await prisma.license.update({
+        where: { id: licenseId },
+        data: { status: "active" },
+      }).catch(() => null);
     }
 
         try {

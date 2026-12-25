@@ -91,6 +91,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Credenciais invalidas" }, { status: 401 });
     }
 
+    if ((user as any).active === false) {
+      return NextResponse.json(
+        { error: "Usuario desativado. Peça ao administrador para reativar." },
+        { status: 403 }
+      );
+    }
+
     if (!(await verifyPassword(password, user.passwordHash))) {
       return NextResponse.json({ error: "Credenciais invalidas" }, { status: 401 });
     }

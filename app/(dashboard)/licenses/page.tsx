@@ -28,6 +28,8 @@ const PAGE = 8;
 
 export default function LicensesPage() {
   const [licenses, setLicenses] = useState<License[]>([]);
+  const [bindMachineId, setBindMachineId] = useState("");
+  const [bindMachineName, setBindMachineName] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [days, setDays] = useState("365");
@@ -191,6 +193,33 @@ export default function LicensesPage() {
     await load();
     if (data.license) openDetails(data.license);
     alert("Dados atualizados.");
+  }
+
+  async function bindMachine(id: string) {
+    if (!bindMachineId.trim()) {
+      setModal({ title: "Erro", message: "Informe o machineId (fingerprint da maquina)." });
+      return;
+    }
+    const res = await fetch(`/api/licenses/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "bind_machine",
+        machineId: bindMachineId.trim(),
+        machineName: bindMachineName.trim() || null,
+        force: true,
+      }),
+    });
+    const data = await res.json();
+    setModal({
+      title: res.ok ? "Vinculo" : "Erro",
+      message: res.ok ? (data.message || "Maquina vinculada") : data.error || "Falha",
+    });
+    if (res.ok) {
+      setBindMachineId("");
+      setBindMachineName("");
+      load();
+    }
   }
 
   async function releaseMachine(id: string, machineId: string) {
@@ -358,6 +387,24 @@ export default function LicensesPage() {
             <button type="button" onClick={saveEdit}>Salvar</button>
 
             <h3>Maquinas</h3>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Contagem = ativacoes ativas (desktop online com a chave). Licencas antigas offline ficam 0/1 ate o app
+              enviar heartbeat ou voce vincular manualmente o machineId.
+            </p>
+            <div className="form-grid two" style={{ marginBottom: 12 }}>
+              <div className="form-row">
+                <label>machineId (fingerprint)</label>
+                <input value={bindMachineId} onChange={(e) => setBindMachineId(e.target.value)} placeholder="ID da maquina" />
+              </div>
+              <div className="form-row">
+                <label>Nome (opcional)</label>
+                <input value={bindMachineName} onChange={(e) => setBindMachineName(e.target.value)} placeholder="SUPORTE05" />
+              </div>
+            </div>
+            <button type="button" className="secondary" style={{ marginBottom: 12 }} onClick={() => selected && bindMachine(selected.id)}>
+              Vincular maquina (substitui se lotado)
+            </button>
+
             {(selected.activations || []).length === 0 ? (
               <p className="muted">Nenhuma.</p>
             ) : (

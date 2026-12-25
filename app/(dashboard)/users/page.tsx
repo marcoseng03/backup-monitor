@@ -1,7 +1,6 @@
 "use client";
 
 import { RoleGate } from "@/app/components/role-gate";
-
 import { useCallback, useEffect, useState } from "react";
 import { UiModal } from "@/app/components/ui-modal";
 
@@ -14,6 +13,8 @@ type User = {
   isOwner?: boolean;
 };
 
+type RoleOpt = { key: string; name: string };
+
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [email, setEmail] = useState("");
@@ -21,6 +22,21 @@ export default function UsersPage() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("viewer");
   const [modal, setModal] = useState<{ title: string; message: string } | null>(null);
+  const [edit, setEdit] = useState<User | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editRole, setEditRole] = useState("viewer");
+  const [editPassword, setEditPassword] = useState("");
+  const [editActive, setEditActive] = useState(true);
+  const [roles, setRoles] = useState<RoleOpt[]>([
+    { key: "viewer", name: "viewer" },
+    { key: "operator", name: "operator" },
+    { key: "admin", name: "admin" },
+  ]);
+  const [maxLicenseCreators, setMaxLicenseCreators] = useState(5);
+  const [customRoles, setCustomRoles] = useState<any[]>([]);
+  const [newRoleKey, setNewRoleKey] = useState("");
+  const [newRoleName, setNewRoleName] = useState("");
+  const [newRolePerms, setNewRolePerms] = useState<string[]>(["view"]);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/users", { cache: "no-store" });
@@ -30,9 +46,23 @@ export default function UsersPage() {
     }
   }, []);
 
+  const loadSettings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/settings", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.roles) && data.roles.length) {
+        setRoles(data.roles.map((r: any) => ({ key: r.key, name: r.name || r.key })));
+      }
+      if (data.maxLicenseCreators) setMaxLicenseCreators(Number(data.maxLicenseCreators));
+      if (Array.isArray(data.customRoles)) setCustomRoles(data.customRoles);
+    } catch {}
+  }, []);
+
   useEffect(() => {
     load();
-  }, [load]);
+    loadSettings();
+  }, [load, loadSettings]);
 
   async function createUser() {
     const res = await fetch("/api/users", {
@@ -43,7 +73,9 @@ export default function UsersPage() {
     const data = await res.json();
     setModal({
       title: res.ok ? "Usuario criado" : "Erro",
-      message: res.ok ? `${email} (${role})` : data.error || "Falha",
+      message: res.ok
+        ? `${email} (${role}). Ja pode entrar com e-mail e senha.`
+        : data.error || "Falha",
     });
     if (res.ok) {
       setEmail("");
@@ -54,117 +86,301 @@ export default function UsersPage() {
     }
   }
 
-  async function setUserRole(id: string, role: string) {
-    await fetch("/api/users", {
+  function openEdit(u: User) {
+    setEdit(u);
+    setEditName(u.name);
+    setEditRole(u.role);
+    setEditPassword("");
+    setEditActive(u.active);
+  }
+
+  async function saveEdit() {
+    if (!edit) return;
+    const body: any = { id: edit.id, name: editName, role: editRole, active: editActive };
+    if (editPassword.trim()) body.password = editPassword.trim();
+    const res = await fetch("/api/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, role }),
+      body: JSON.stringify(body),
     });
-    load();
+    const data = await res.json();
+    setModal({
+      title: res.ok ? "Usuario atualizado" : "Erro",
+      message: res.ok ? "Dados salvos." : data.error || "Falha",
+    });
+    if (res.ok) {
+      setEdit(null);
+      load();
+    }
   }
 
   async function toggleActive(id: string, active: boolean) {
-    await fetch("/api/users", {
+    const res = await fetch("/api/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, active: !active }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) setModal({ title: "Erro", message: data.error || "Falha" });
     load();
   }
 
   async function removeUser(id: string) {
     if (!confirm("Excluir este usuario?")) return;
-    await fetch(`/api/users?id=${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/users?id=${id}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) setModal({ title: "Erro", message: data.error || "Falha" });
     load();
+  }
+
+  async function saveMaxCreators() {
+    const res = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ maxLicenseCreators }),
+    });
+    const data = await res.json();
+    setModal({
+      title: res.ok ? "Salvo" : "Erro",
+      message: res.ok
+        ? `Limite: ${maxLicenseCreators}`
+        : data.error || "Rode prisma db push se SystemSettings nao existir",
+    });
+    loadSettings();
+  }
+
+  async function addCustomRole() {
+    const key = newRoleKey.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    if (!key || !newRoleName.trim()) {
+      setModal({ title: "Erro", message: "Informe chave e nome." });
+      return;
+    }
+    if (["admin", "operator", "viewer"].includes(key)) {
+      setModal({ title: "Erro", message: "Chave reservada." });
+      return;
+    }
+    const next = [
+      ...customRoles.filter((r) => r.key !== key),
+      { key, name: newRoleName.trim(), rank: 1, perms: newRolePerms, system: false },
+    ];
+    const res = await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customRoles: next }),
+    });
+    const data = await res.json();
+    setModal({ title: res.ok ? "Perfil criado" : "Erro", message: res.ok ? key : data.error || "Falha" });
+    if (res.ok) {
+      setNewRoleKey("");
+      setNewRoleName("");
+      setNewRolePerms(["view"]);
+      loadSettings();
+    }
+  }
+
+  async function removeCustomRole(key: string) {
+    await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customRoles: customRoles.filter((r) => r.key !== key) }),
+    });
+    loadSettings();
   }
 
   return (
     <RoleGate minRole="admin">
-    
-    <div>
-      <h1>Usuarios e perfis</h1>
-      <p className="muted">
-        <strong>admin</strong> — tudo · <strong>operator</strong> — monitor, licencas, remoto ·{" "}
-        <strong>viewer</strong> — so visualizacao e alertas
-      </p>
+      <div>
+        <h1>Usuarios</h1>
+        <p className="muted">
+          Edite dados e senha. Senha forte: 12+ caracteres, maiuscula, numero e simbolo.
+        </p>
 
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Novo usuario</h2>
-        <div className="grid grid-2">
-          <div className="form-row">
-            <label>Nome</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} />
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Novo usuario</h2>
+          <div className="form-grid two">
+            <div className="form-row">
+              <label>Nome</label>
+              <input value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label>E-mail</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label>Senha forte</label>
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label>Perfil</label>
+              <select value={role} onChange={(e) => setRole(e.target.value)}>
+                {roles.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-          <div className="form-row">
-            <label>E-mail</label>
-            <input value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="form-row">
-            <label>Senha forte</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-          <div className="form-row">
-            <label>Perfil</label>
-            <select value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="viewer">viewer</option>
-              <option value="operator">operator</option>
-              <option value="admin">admin</option>
-            </select>
+          <button type="button" onClick={createUser}>
+            Criar usuario
+          </button>
+        </div>
+
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Lista</h2>
+          <div className="stack-gap">
+            {users.map((u) => (
+              <div className="entity-card" key={u.id}>
+                <div className="title-row">
+                  <div>
+                    <strong>{u.name}</strong>
+                    <div className="muted" style={{ fontSize: 13 }}>
+                      {u.email}
+                    </div>
+                  </div>
+                  <span className={`badge ${u.active ? "ok" : "muted"}`}>
+                    {u.active ? u.role : "inativo"}
+                  </span>
+                </div>
+                <div className="entity-actions">
+                  {u.isOwner ? (
+                    <span className="badge ok">Dono do sistema (protegido)</span>
+                  ) : (
+                    <>
+                      <button type="button" className="secondary" onClick={() => openEdit(u)}>
+                        Editar / senha
+                      </button>
+                      <button type="button" className="secondary" onClick={() => toggleActive(u.id, u.active)}>
+                        {u.active ? "Desativar" : "Ativar"}
+                      </button>
+                      <button type="button" className="danger" onClick={() => removeUser(u.id)}>
+                        Excluir
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-        <button type="button" onClick={createUser}>
-          Criar usuario
-        </button>
-      </div>
 
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>Lista</h2>
-        <div className="stack-gap">
-          {users.map((u) => (
-            <div className="entity-card" key={u.id}>
-              <div className="title-row">
-                <div>
-                  <strong>{u.name}</strong>
-                  <div className="muted" style={{ fontSize: 13 }}>
-                    {u.email}
-                  </div>
-                </div>
-                <span className={`badge ${u.active ? "ok" : "muted"}`}>
-                  {u.active ? u.role : "inativo"}
-                </span>
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Limite quem gerencia licencas</h2>
+          <p className="muted">Maximo de usuarios ativos admin/operator.</p>
+          <div className="form-row" style={{ maxWidth: 160 }}>
+            <label>Maximo</label>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={maxLicenseCreators}
+              onChange={(e) => setMaxLicenseCreators(Number(e.target.value) || 5)}
+            />
+          </div>
+          <button type="button" className="secondary" onClick={saveMaxCreators}>
+            Salvar limite
+          </button>
+        </div>
+
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Perfis personalizados</h2>
+          <div className="form-grid two">
+            <div className="form-row">
+              <label>Chave</label>
+              <input value={newRoleKey} onChange={(e) => setNewRoleKey(e.target.value)} placeholder="suporte" />
+            </div>
+            <div className="form-row">
+              <label>Nome</label>
+              <input value={newRoleName} onChange={(e) => setNewRoleName(e.target.value)} />
+            </div>
+          </div>
+          <div className="form-row">
+            <label>Permissoes</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+              {["view", "licenses", "remote", "users", "alerts"].map((p) => (
+                <label key={p} className="check-line">
+                  <input
+                    type="checkbox"
+                    checked={newRolePerms.includes(p)}
+                    onChange={() =>
+                      setNewRolePerms((prev) =>
+                        prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]
+                      )
+                    }
+                  />
+                  {p}
+                </label>
+              ))}
+            </div>
+          </div>
+          <button type="button" onClick={addCustomRole}>
+            Criar perfil
+          </button>
+          {customRoles.length > 0 && (
+            <ul style={{ marginTop: 12, paddingLeft: 18 }}>
+              {customRoles.map((r) => (
+                <li key={r.key} style={{ marginBottom: 8 }}>
+                  <strong>{r.name}</strong> ({r.key}) — {(r.perms || []).join(", ")}{" "}
+                  <button type="button" className="danger" onClick={() => removeCustomRole(r.key)}>
+                    Remover
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {edit && (
+          <div className="modal-backdrop" onClick={() => setEdit(null)}>
+            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+              <h2 style={{ marginTop: 0 }}>Editar usuario</h2>
+              <p className="muted">{edit.email}</p>
+              <div className="form-row">
+                <label>Nome</label>
+                <input value={editName} onChange={(e) => setEditName(e.target.value)} />
               </div>
-              <div className="entity-actions">
-                {u.isOwner ? (
-                  <span className="badge ok">Dono do sistema (protegido)</span>
-                ) : (
-                  <>
-                    <select
-                      value={u.role}
-                      onChange={(e) => setUserRole(u.id, e.target.value)}
-                      style={{ maxWidth: 140 }}
-                    >
-                      <option value="viewer">viewer</option>
-                      <option value="operator">operator</option>
-                      <option value="admin">admin</option>
-                    </select>
-                    <button type="button" className="secondary" onClick={() => toggleActive(u.id, u.active)}>
-                      {u.active ? "Desativar" : "Ativar"}
-                    </button>
-                    <button type="button" className="danger" onClick={() => removeUser(u.id)}>
-                      Excluir
-                    </button>
-                  </>
-                )}
+              <div className="form-row">
+                <label>Perfil</label>
+                <select value={editRole} onChange={(e) => setEditRole(e.target.value)}>
+                  {roles.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-row">
+                <label>Nova senha (vazio = manter)</label>
+                <input
+                  type="password"
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                />
+              </div>
+              <label className="check-line">
+                <input
+                  type="checkbox"
+                  checked={editActive}
+                  onChange={(e) => setEditActive(e.target.checked)}
+                />
+                Ativo (pode fazer login)
+              </label>
+              <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+                <button type="button" onClick={saveEdit}>
+                  Salvar
+                </button>
+                <button type="button" className="secondary" onClick={() => setEdit(null)}>
+                  Cancelar
+                </button>
               </div>
             </div>
-          ))}
-        </div>
-      </div>
+          </div>
+        )}
 
-      {modal && (
-        <UiModal open title={modal.title} message={modal.message} onlyOk onClose={() => setModal(null)} />
-      )}
-    </div>
+        {modal && (
+          <UiModal open title={modal.title} message={modal.message} onlyOk onClose={() => setModal(null)} />
+        )}
+      </div>
     </RoleGate>
   );
 }

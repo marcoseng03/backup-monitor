@@ -160,3 +160,11 @@ model AppRelease {
   lastAutoUpdateAt  DateTime?
   updatedAt         DateTime @updatedAt
 }
+
+
+model SystemSettings {
+  id                  String @id @default("main")
+  maxLicenseCreators  Int    @default(5)
+  /// JSON: [{ "key":"ops","name":"Operacoes","rank":2,"perms":["view","licenses","alerts"] }]
+  customRolesJson     String @default("[]")
+}

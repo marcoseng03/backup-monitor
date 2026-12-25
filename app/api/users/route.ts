@@ -2,6 +2,22 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole, hashPassword, isStrongPassword } from "@/lib/auth";
 
+
+async function countLicenseCreators() {
+  return prisma.adminUser.count({
+    where: { active: true, role: { in: ["admin", "operator"] } },
+  });
+}
+
+async function getMaxLicenseCreators() {
+  try {
+    const row = await prisma.systemSettings.findUnique({ where: { id: "main" } });
+    return row?.maxLicenseCreators ?? 5;
+  } catch {
+    return 5;
+  }
+}
+
 const OWNER_EMAIL = (process.env.OWNER_EMAIL || "marcosg13@gmail.com").toLowerCase();
 
 function isOwnerEmail(email: string | null | undefined) {
@@ -55,6 +71,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "E-mail ja cadastrado" }, { status: 400 });
   }
 
+  if (role === "admin" || role === "operator") {
+    const max = await getMaxLicenseCreators();
+    const used = await countLicenseCreators();
+    if (used >= max) {
+      return NextResponse.json(
+        { error: `Limite de usuarios que gerenciam licencas atingido (${used}/${max}). Ajuste em Configuracoes ou use perfil viewer.` },
+        { status: 400 }
+      );
+    }
+  }
+
   const passwordHash = await hashPassword(password);
   const user = await prisma.adminUser.create({
     data: { email, name, passwordHash, role, active: true },
@@ -85,7 +112,23 @@ export async function PATCH(req: Request) {
 
   const data: any = {};
   if (body.name != null) data.name = String(body.name);
-  if (body.role && ["admin", "operator", "viewer"].includes(body.role)) data.role = body.role;
+  if (body.role && ["admin", "operator", "viewer"].includes(body.role)) {
+    if ((body.role === "admin" || body.role === "operator") && target.role === "viewer") {
+      const max = await getMaxLicenseCreators();
+      const used = await countLicenseCreators();
+      if (used >= max) {
+        return NextResponse.json(
+          { error: `Limite de usuarios com permissao de licencas (${used}/${max}).` },
+          { status: 400 }
+        );
+      }
+    }
+    data.role = body.role;
+  }
+  if (body.role && !["admin", "operator", "viewer"].includes(body.role)) {
+    // perfil customizado (chave livre)
+    data.role = String(body.role).slice(0, 40);
+  }
   if (body.active != null) data.active = !!body.active;
   if (body.password) {
     const strength = isStrongPassword(String(body.password));

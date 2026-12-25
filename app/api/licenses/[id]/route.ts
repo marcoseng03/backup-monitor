@@ -101,6 +101,57 @@ export async function PATCH(req: Request, { params }: Ctx) {
     return NextResponse.json({ ok: true, license: updated });
   }
 
+  if (action === "bind_machine") {
+    const machineId = String(body.machineId || "").trim();
+    const machineName = String(body.machineName || "").trim() || null;
+    const force = body.force === true;
+    if (!machineId) return NextResponse.json({ error: "machineId obrigatorio" }, { status: 400 });
+    const license = await prisma.license.findUnique({
+      where: { id: params.id },
+      include: { activations: { where: { active: true } } },
+    });
+    if (!license) return NextResponse.json({ error: "Licenca nao encontrada" }, { status: 404 });
+    const already = license.activations.find((a) => a.machineId === machineId);
+    if (already) {
+      await prisma.activation.update({
+        where: { id: already.id },
+        data: { active: true, lastSeenAt: new Date(), machineName: machineName || already.machineName },
+      });
+      return NextResponse.json({ ok: true, message: "Maquina ja vinculada" });
+    }
+    if (license.activations.length >= (license.maxMachines || 1)) {
+      if (!force) {
+        return NextResponse.json({
+          error: "Limite de maquinas atingido. Use force=true para substituir a mais antiga.",
+          activations: license.activations,
+        }, { status: 409 });
+      }
+      // desativa a mais antiga
+      const oldest = [...license.activations].sort(
+        (a, b) => new Date(a.lastSeenAt || a.activatedAt || 0).getTime() - new Date(b.lastSeenAt || b.activatedAt || 0).getTime()
+      )[0];
+      if (oldest) {
+        await prisma.activation.update({ where: { id: oldest.id }, data: { active: false } });
+      }
+    }
+    await prisma.activation.create({
+      data: {
+        licenseId: params.id,
+        machineId,
+        machineName,
+        active: true,
+        lastSeenAt: new Date(),
+      },
+    });
+    await prisma.license.update({ where: { id: params.id }, data: { status: "active" } });
+    // opcional: atualiza client
+    await prisma.client.updateMany({
+      where: { machineId },
+      data: { licenseId: params.id },
+    });
+    return NextResponse.json({ ok: true, message: "Maquina vinculada a licenca" });
+  }
+
   if (action === "deactivate_machine") {
     const machineId = String(body.machineId || "");
     if (!machineId) return NextResponse.json({ error: "machineId obrigatorio" }, { status: 400 });
@@ -120,7 +171,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
   const license = await prisma.license.findUnique({
     where: { id: params.id },
-    include: { activations: true, clients: true },
+    include: { activations: { where: { active: true } }, clients: true },
   });
   if (!license) return NextResponse.json({ error: "Nao encontrada" }, { status: 404 });
   return NextResponse.json({ license });
