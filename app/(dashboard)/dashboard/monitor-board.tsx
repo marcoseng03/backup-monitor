@@ -72,6 +72,8 @@ export function MonitorBoard() {
     return (localStorage.getItem("monitor_sort_dir") as "asc" | "desc") || "asc";
   });
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+
   const [modal, setModal] = useState<{
     title: string;
     message: string;
@@ -257,59 +259,89 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
 
 
   return (
-    <div>
-      <div className="list-toolbar">
+    <div className="page-monitor">
+      <header className="page-hero">
+        <div className="page-hero-text">
+          <h1>Monitoramento</h1>
+          <p className="muted">
+            Visao em tempo real dos clientes. <strong>App online</strong> = sinal nos ultimos 2 min
+            (fuso Brasil).
+          </p>
+        </div>
+        <div className="page-hero-actions">
+          <span className="hero-meta muted">
+            {loading ? "Carregando..." : `Atualizado ${updatedAt}`}
+            {refreshSec > 0 ? ` · auto ${refreshSec}s` : " · manual"}
+          </span>
+          <button type="button" className="secondary" onClick={() => load()} title="Atualizar agora">
+            Atualizar
+          </button>
+          <Link href="/tv" className="btn secondary" title="Abrir painel para TV / monitor de parede">
+            TV
+          </Link>
+        </div>
+      </header>
+
+      <div className="search-row">
         <input
+          className="search-input"
           placeholder="Pesquisar cliente, maquina, destino..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <Link href="/tv" className="btn tv-launch">
-          Modo TV
-        </Link>
-        <button type="button" className="secondary" onClick={() => load()}>
-          Atualizar agora
-        </button>
-        <label className="toolbar-field">
-          <span>Auto-atualizar</span>
-          <select
-            value={refreshSec}
-            onChange={(e) => setRefreshSec(Number(e.target.value))}
-            title="Com muitos clientes, use 1–5 min ou so manual"
-          >
-            <option value={0}>So manual</option>
-            <option value={15}>A cada 15 s</option>
-            <option value={30}>A cada 30 s</option>
-            <option value={60}>A cada 1 min</option>
-            <option value={120}>A cada 2 min</option>
-            <option value={300}>A cada 5 min</option>
-          </select>
-        </label>
-        <label className="toolbar-field">
-          <span>Ordenar</span>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-            <option value="name">Nome</option>
-            <option value="status">Status (criticos primeiro)</option>
-            <option value="online">Online / offline</option>
-            <option value="backup">Ultimo backup</option>
-            <option value="seen">Ultimo sinal</option>
-            <option value="disk">Espaco em disco</option>
-          </select>
-        </label>
         <button
           type="button"
-          className="secondary"
-          onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-          title="Inverter ordem"
+          className={`secondary ${showFilters ? "active-toggle" : ""}`}
+          onClick={() => setShowFilters((v) => !v)}
+          aria-expanded={showFilters}
         >
-          {sortDir === "asc" ? "A → Z" : "Z → A"}
+          {showFilters ? "Ocultar opcoes" : "Opcoes"}
         </button>
-        <span className="muted" style={{ fontSize: 13 }}>
-          {loading
-            ? "Carregando..."
-            : `Atualizado ${updatedAt}${refreshSec > 0 ? ` · auto ${refreshSec}s` : " · manual"}`}
-        </span>
       </div>
+
+      {showFilters && (
+        <div className="filters-panel card">
+          <div className="filters-grid">
+            <label className="toolbar-field">
+              <span>Auto-atualizar</span>
+              <select
+                value={refreshSec}
+                onChange={(e) => setRefreshSec(Number(e.target.value))}
+                title="Com muitos clientes, use 1–5 min ou so manual"
+              >
+                <option value={0}>So manual</option>
+                <option value={15}>A cada 15 s</option>
+                <option value={30}>A cada 30 s</option>
+                <option value={60}>A cada 1 min</option>
+                <option value={120}>A cada 2 min</option>
+                <option value={300}>A cada 5 min</option>
+              </select>
+            </label>
+            <label className="toolbar-field">
+              <span>Ordenar por</span>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="name">Nome</option>
+                <option value="status">Status (criticos primeiro)</option>
+                <option value="online">Online / offline</option>
+                <option value="backup">Ultimo backup</option>
+                <option value="seen">Ultimo sinal</option>
+                <option value="disk">Espaco em disco</option>
+              </select>
+            </label>
+            <label className="toolbar-field">
+              <span>Direcao</span>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              >
+                {sortDir === "asc" ? "Crescente (A → Z)" : "Decrescente (Z → A)"}
+              </button>
+            </label>
+          </div>
+        </div>
+      )}
+
       {error && <div className="alert danger">{error}</div>}
 
       <div className="grid grid-4" style={{ marginBottom: 8 }}>

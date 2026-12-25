@@ -755,3 +755,80 @@ a.btn.tv-launch {
   text-decoration: none;
   font-size: 13px;
 }
+
+/* —— Cabecalho de pagina —— */
+.page-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+.page-hero h1 {
+  margin: 0 0 4px;
+  font-size: 1.55rem;
+  letter-spacing: -0.02em;
+}
+.page-hero-text .muted {
+  margin: 0;
+  max-width: 520px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.page-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hero-meta {
+  font-size: 12px;
+  margin-right: 4px;
+}
+.search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  align-items: stretch;
+}
+.search-row .search-input,
+.search-row input {
+  flex: 1;
+  min-width: 0;
+}
+.filters-panel {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+}
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+.filters-grid .toolbar-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.filters-grid .toolbar-field span {
+  font-size: 12px;
+}
+.filters-grid select,
+.filters-grid button {
+  width: 100%;
+}
+button.active-toggle {
+  border-color: rgba(59, 130, 246, 0.55);
+  background: rgba(59, 130, 246, 0.12);
+}
+@media (max-width: 640px) {
+  .page-hero-actions {
+    width: 100%;
+  }
+  .search-row {
+    flex-direction: column;
+  }
+}
