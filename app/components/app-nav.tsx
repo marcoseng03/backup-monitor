@@ -59,6 +59,7 @@ export function AppNav({
     { href: "/tv", label: "Modo TV", show: flags.showView },
     { href: "/licenses", label: "Licencas", show: flags.showLicenses },
     { href: "/clients", label: "Clientes", show: flags.showView },
+    { href: "/groups", label: "Grupos", show: flags.showView },
     { href: "/remote", label: "Remoto", show: flags.showRemote },
     { href: "/alerts", label: "Alertas", show: flags.showAlerts },
     { href: "/releases", label: "Atualizacoes", show: flags.showUsers },

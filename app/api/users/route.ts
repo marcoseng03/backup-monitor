@@ -40,6 +40,7 @@ export async function GET() {
       role: true,
       active: true,
       maxLicensesCreate: true,
+      seeAllGroups: true,
       createdAt: true,
     },
   });
@@ -119,6 +120,9 @@ export async function PATCH(req: Request) {
     data.role = String(body.role).slice(0, 40);
   }
   if (body.active != null) data.active = !!body.active;
+  if (body.seeAllGroups != null) {
+    data.seeAllGroups = !!body.seeAllGroups;
+  }
   if (body.maxLicensesCreate !== undefined) {
     if (body.maxLicensesCreate === null || body.maxLicensesCreate === "" || body.maxLicensesCreate === "unlimited") {
       data.maxLicensesCreate = null;

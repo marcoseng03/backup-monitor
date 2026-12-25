@@ -832,3 +832,55 @@ button.active-toggle {
     flex-direction: column;
   }
 }
+
+/* —— TV: controles ocultos —— */
+.tv-chrome {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.tv-chrome.tv-chrome-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.tv-footer.tv-chrome {
+  transform: translateY(8px);
+}
+.tv-footer.tv-chrome.tv-chrome-visible {
+  transform: translateY(0);
+}
+.tv-edge-hit {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  z-index: 40;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tv-exit {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #ef4444;
+  color: #fff !important;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 14px;
+  min-height: 44px; /* touch */
+}
+.tv-top {
+  position: relative;
+  z-index: 30;
+}
+@media (hover: hover) {
+  .tv-root:hover .tv-edge-hit {
+    /* desktop: mouse move already reveals */
+  }
+}

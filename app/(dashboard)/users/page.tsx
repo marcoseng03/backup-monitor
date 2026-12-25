@@ -12,6 +12,7 @@ type User = {
   active: boolean;
   isOwner?: boolean;
   maxLicensesCreate?: number | null;
+  seeAllGroups?: boolean;
 };
 
 type RoleOpt = { key: string; name: string };
@@ -30,6 +31,7 @@ export default function UsersPage() {
   const [editPassword, setEditPassword] = useState("");
   const [editActive, setEditActive] = useState(true);
   const [editQuota, setEditQuota] = useState<string>("");
+  const [editSeeAll, setEditSeeAll] = useState(false);
   const [roles, setRoles] = useState<RoleOpt[]>([
     { key: "viewer", name: "viewer" },
     { key: "operator", name: "operator" },
@@ -124,6 +126,7 @@ export default function UsersPage() {
     setEditPassword("");
     setEditActive(u.active);
     setEditQuota(u.maxLicensesCreate == null ? "" : String(u.maxLicensesCreate));
+    setEditSeeAll(!!u.seeAllGroups);
   }
 
   async function saveEdit() {
@@ -134,6 +137,7 @@ export default function UsersPage() {
       role: editRole,
       active: editActive,
       maxLicensesCreate: editQuota === "" ? null : Number(editQuota),
+      seeAllGroups: editSeeAll,
     };
     if (editPassword.trim()) body.password = editPassword.trim();
     const res = await fetch("/api/users", {
@@ -468,6 +472,14 @@ export default function UsersPage() {
                   onChange={(e) => setEditActive(e.target.checked)}
                 />
                 Ativo (pode fazer login)
+              </label>
+              <label className="check-line">
+                <input
+                  type="checkbox"
+                  checked={editSeeAll}
+                  onChange={(e) => setEditSeeAll(e.target.checked)}
+                />
+                Ver todos os grupos (como o dono)
               </label>
               <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
                 <button type="button" onClick={saveEdit}>

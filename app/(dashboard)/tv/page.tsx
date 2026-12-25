@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type ClientRow = {
   id: string;
@@ -87,10 +88,19 @@ function severity(c: ClientRow): "critical" | "warn" | "ok" {
 }
 
 export default function TvModePage() {
+  const router = useRouter();
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [seconds, setSeconds] = useState(12);
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function revealChrome() {
+    setChromeVisible(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setChromeVisible(false), 4500);
+  }
 
   const load = useCallback(async () => {
     try {
@@ -127,6 +137,31 @@ export default function TvModePage() {
     if (idx >= clients.length) setIdx(0);
   }, [clients.length, idx]);
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        router.push("/dashboard");
+        return;
+      }
+      // qualquer tecla revela controles (exceto so ESC)
+      if (e.key !== "Escape") revealChrome();
+    }
+    function onMove() {
+      revealChrome();
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("touchstart", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("touchstart", onMove);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, [router]);
+
+
   const critical = useMemo(
     () => clients.filter((c) => severity(c) === "critical"),
     [clients]
@@ -136,8 +171,18 @@ export default function TvModePage() {
   const sev = current ? severity(current) : "ok";
 
   return (
-    <div className={`tv-root tv-${sev}`}>
-      <header className="tv-top">
+    <div className={`tv-root tv-${sev}`} onClick={revealChrome}>
+      {/* zona de toque superior no mobile */}
+      <button
+        type="button"
+        className="tv-edge-hit"
+        aria-label="Mostrar menu"
+        onClick={(e) => {
+          e.stopPropagation();
+          revealChrome();
+        }}
+      />
+      <header className={`tv-top tv-chrome ${chromeVisible ? "tv-chrome-visible" : ""}`}>
         <div>
           <strong>Backup Monitor · TV</strong>
           <span className="muted">
@@ -146,8 +191,8 @@ export default function TvModePage() {
           </span>
         </div>
         <div className="tv-controls">
-          <Link href="/dashboard" className="tv-exit secondary">
-            Sair do modo TV
+          <Link href="/dashboard" className="tv-exit">
+            Sair (Esc)
           </Link>
           <label className="check-line">
             <input
@@ -275,8 +320,8 @@ export default function TvModePage() {
         </main>
       )}
 
-      <footer className="tv-footer muted">
-        Modo TV — ideal para monitor / parede. Prioriza clientes com problema.
+      <footer className={`tv-footer muted tv-chrome ${chromeVisible ? "tv-chrome-visible" : ""}`}>
+        Toque no topo ou mova o mouse · Esc sai · Prioriza clientes com problema.
       </footer>
     </div>
   );

@@ -18,8 +18,11 @@ model AdminUser {
   active       Boolean  @default(true)
   /// null = ilimitado | 0 = nao pode gerar | N = ate N licencas geradas por este usuario
   maxLicensesCreate Int?
+  /// true = ve todos os grupos (dono/admin global). Membros de grupo so veem seus grupos.
+  seeAllGroups Boolean @default(false)
   createdAt    DateTime @default(now())
   licensesCreated License[] @relation("LicenseCreator")
+  groupMemberships GroupMember[]
 }
 
 model License {
@@ -90,8 +93,11 @@ model Client {
   license         License? @relation(fields: [licenseId], references: [id])
   events          BackupEvent[]
   clientLicenses  ClientLicense[]
+  groupId         String?
+  group           ClientGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
   @@index([lastSeenAt])
+  @@index([groupId])
 }
 
 /// Varias licencas podem estar ligadas ao mesmo cliente (varias maquinas / sedes)
@@ -191,4 +197,28 @@ model SystemSettings {
   maxLicenseCreators  Int    @default(5)
   /// JSON: [{ "key":"ops","name":"Operacoes","rank":2,"perms":["view","licenses","alerts"] }]
   customRolesJson     String @default("[]")
+}
+
+
+model ClientGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  color       String?  // hex opcional para UI
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  clients     Client[]
+  members     GroupMember[]
+}
+
+model GroupMember {
+  id        String   @id @default(cuid())
+  userId    String
+  groupId   String
+  createdAt DateTime @default(now())
+  user      AdminUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group     ClientGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+  @@index([groupId])
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { isOnline, diskAlert } from "@/lib/agent-auth";
+import { clientGroupWhere } from "@/lib/groups";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +41,20 @@ export async function GET() {
   const admin = await requireRole("viewer");
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
+  const groupWhere = await clientGroupWhere({
+    id: admin.id,
+    email: admin.email,
+    role: (admin as any).role,
+    seeAllGroups: (admin as any).seeAllGroups,
+  });
+
   const clients = await prisma.client.findMany({
+    where: groupWhere as any,
     orderBy: { lastSeenAt: "desc" },
     include: {
       license: { select: { id: true, customerName: true, status: true, expiresAt: true, publicId: true, days: true } },
       events: { orderBy: { createdAt: "desc" }, take: 1 },
+      group: { select: { id: true, name: true, color: true } },
     },
   });
 
@@ -71,6 +81,8 @@ export async function GET() {
       sourcesCount: c.sourcesCount,
       databasesCount: c.databasesCount,
       license: c.license,
+      group: (c as any).group || null,
+      groupId: (c as any).groupId || null,
       config: (() => {
         try { return c.configJson ? JSON.parse(c.configJson) : null; } catch { return null; }
       })(),
