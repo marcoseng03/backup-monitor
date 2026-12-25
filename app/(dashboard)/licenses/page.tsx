@@ -44,6 +44,11 @@ export default function LicensesPage() {
   const [copyMsg, setCopyMsg] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const [myQuota, setMyQuota] = useState<{
+    max: number | null;
+    used: number;
+    unlimited: boolean;
+  } | null>(null);
 
   async function load() {
     const res = await fetch("/api/licenses");
@@ -198,7 +203,7 @@ export default function LicensesPage() {
 
   async function bindMachine(id: string) {
     if (!bindMachineId.trim()) {
-      setModal({ title: "Erro", message: "Informe o machineId (fingerprint da maquina)." });
+      alert("Informe o machineId (fingerprint da maquina).");
       return;
     }
     const res = await fetch(`/api/licenses/${id}`, {
@@ -212,14 +217,18 @@ export default function LicensesPage() {
       }),
     });
     const data = await res.json();
-    setModal({
-      title: res.ok ? "Vinculo" : "Erro",
-      message: res.ok ? (data.message || "Maquina vinculada") : data.error || "Falha",
-    });
-    if (res.ok) {
-      setBindMachineId("");
-      setBindMachineName("");
-      load();
+    if (!res.ok) {
+      alert(data.error || "Falha ao vincular");
+      return;
+    }
+    alert(data.message || "Maquina vinculada");
+    setBindMachineId("");
+    setBindMachineName("");
+    await load();
+    // atualiza detalhe aberto
+    if (data && id) {
+      const refreshed = (await (await fetch("/api/licenses")).json()).licenses?.find((l: License) => l.id === id);
+      if (refreshed) setSelected(refreshed);
     }
   }
 
