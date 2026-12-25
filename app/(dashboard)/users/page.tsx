@@ -1,7 +1,7 @@
 "use client";
 
 import { RoleGate } from "@/app/components/role-gate";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { UiModal } from "@/app/components/ui-modal";
 
 type User = {
@@ -22,18 +22,14 @@ export default function UsersPage() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("viewer");
-  const [sortBy, setSortBy] = useState("name");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [visible, setVisible] = useState(10);
-
-
-  const [maxLicensesCreate, setMaxLicensesCreate] = useState<string>("0"); // "" = ilimitado
+  const [maxLicensesCreate, setMaxLicensesCreate] = useState<string>("0");
   const [modal, setModal] = useState<{ title: string; message: string } | null>(null);
   const [edit, setEdit] = useState<User | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState("viewer");
   const [editPassword, setEditPassword] = useState("");
   const [editActive, setEditActive] = useState(true);
+  const [editQuota, setEditQuota] = useState<string>("");
   const [roles, setRoles] = useState<RoleOpt[]>([
     { key: "viewer", name: "viewer" },
     { key: "operator", name: "operator" },
@@ -44,6 +40,9 @@ export default function UsersPage() {
   const [newRoleKey, setNewRoleKey] = useState("");
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePerms, setNewRolePerms] = useState<string[]>(["view"]);
+  const [sortBy, setSortBy] = useState("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [visible, setVisible] = useState(10);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/users", { cache: "no-store" });
@@ -63,13 +62,31 @@ export default function UsersPage() {
       }
       if (data.maxLicenseCreators) setMaxLicenseCreators(Number(data.maxLicenseCreators));
       if (Array.isArray(data.customRoles)) setCustomRoles(data.customRoles);
-    } catch {}
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   useEffect(() => {
     load();
     loadSettings();
   }, [load, loadSettings]);
+
+  const sortedUsers = useMemo(() => {
+    const list = [...users];
+    const dir = sortDir === "asc" ? 1 : -1;
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "email") cmp = a.email.localeCompare(b.email);
+      else if (sortBy === "role") cmp = a.role.localeCompare(b.role);
+      else if (sortBy === "status") cmp = Number(b.active) - Number(a.active);
+      else cmp = a.name.localeCompare(b.name, "pt-BR");
+      return cmp * dir;
+    });
+    return list;
+  }, [users, sortBy, sortDir]);
+
+  const shown = sortedUsers.slice(0, visible);
 
   async function createUser() {
     const res = await fetch("/api/users", {
@@ -106,7 +123,7 @@ export default function UsersPage() {
     setEditRole(u.role);
     setEditPassword("");
     setEditActive(u.active);
-    setMaxLicensesCreate(u.maxLicensesCreate == null ? "" : String(u.maxLicensesCreate));
+    setEditQuota(u.maxLicensesCreate == null ? "" : String(u.maxLicensesCreate));
   }
 
   async function saveEdit() {
@@ -116,7 +133,7 @@ export default function UsersPage() {
       name: editName,
       role: editRole,
       active: editActive,
-      maxLicensesCreate: maxLicensesCreate === "" ? null : Number(maxLicensesCreate),
+      maxLicensesCreate: editQuota === "" ? null : Number(editQuota),
     };
     if (editPassword.trim()) body.password = editPassword.trim();
     const res = await fetch("/api/users", {
@@ -269,23 +286,16 @@ export default function UsersPage() {
                 <option value="status">Ativo</option>
               </select>
             </label>
-            <button type="button" className="secondary" onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+            >
               {sortDir === "asc" ? "A → Z" : "Z → A"}
             </button>
           </div>
           <div className="stack-gap">
-            {(() => {
-            const sorted = [...users].sort((a, b) => {
-              const dir = sortDir === "asc" ? 1 : -1;
-              let cmp = 0;
-              if (sortBy === "email") cmp = a.email.localeCompare(b.email);
-              else if (sortBy === "role") cmp = a.role.localeCompare(b.role);
-              else if (sortBy === "status") cmp = Number(b.active) - Number(a.active);
-              else cmp = a.name.localeCompare(b.name, "pt-BR");
-              return cmp * dir;
-            });
-            const list = sorted.slice(0, visible);
-            return list.map((u) => (
+            {shown.map((u) => (
               <div className="entity-card" key={u.id}>
                 <div className="title-row">
                   <div>
@@ -308,7 +318,11 @@ export default function UsersPage() {
                       <button type="button" className="secondary" onClick={() => openEdit(u)}>
                         Editar / senha
                       </button>
-                      <button type="button" className="secondary" onClick={() => toggleActive(u.id, u.active)}>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => toggleActive(u.id, u.active)}
+                      >
                         {u.active ? "Desativar" : "Ativar"}
                       </button>
                       <button type="button" className="danger" onClick={() => removeUser(u.id)}>
@@ -320,15 +334,19 @@ export default function UsersPage() {
               </div>
             ))}
           </div>
-        );
-          })()}
-          {users.length > visible && (
+          {sortedUsers.length > visible && (
             <div className="pager show-more" style={{ marginTop: 12 }}>
-              <span className="muted">Mostrando {Math.min(visible, users.length)} de {users.length}</span>
+              <span className="muted">
+                Mostrando {shown.length} de {sortedUsers.length}
+              </span>
               <button type="button" className="secondary" onClick={() => setVisible((v) => v + 10)}>
                 Mostrar mais
               </button>
-              <button type="button" className="secondary" onClick={() => setVisible(users.length)}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setVisible(sortedUsers.length)}
+              >
                 Mostrar todos
               </button>
             </div>
@@ -338,7 +356,7 @@ export default function UsersPage() {
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Limite global legado (opcional)</h2>
           <p className="muted">
-            Preferivel definir cota por usuario (campo acima). Este valor global e legado.
+            Preferivel definir cota por usuario. Este valor global e legado.
           </p>
           <div className="form-row" style={{ maxWidth: 160 }}>
             <label>Maximo</label>
@@ -360,7 +378,11 @@ export default function UsersPage() {
           <div className="form-grid two">
             <div className="form-row">
               <label>Chave</label>
-              <input value={newRoleKey} onChange={(e) => setNewRoleKey(e.target.value)} placeholder="suporte" />
+              <input
+                value={newRoleKey}
+                onChange={(e) => setNewRoleKey(e.target.value)}
+                placeholder="suporte"
+              />
             </div>
             <div className="form-row">
               <label>Nome</label>
@@ -435,8 +457,8 @@ export default function UsersPage() {
                 <input
                   type="number"
                   min={0}
-                  value={maxLicensesCreate}
-                  onChange={(e) => setMaxLicensesCreate(e.target.value)}
+                  value={editQuota}
+                  onChange={(e) => setEditQuota(e.target.value)}
                 />
               </div>
               <label className="check-line">
@@ -460,7 +482,13 @@ export default function UsersPage() {
         )}
 
         {modal && (
-          <UiModal open title={modal.title} message={modal.message} onlyOk onClose={() => setModal(null)} />
+          <UiModal
+            open
+            title={modal.title}
+            message={modal.message}
+            onlyOk
+            onClose={() => setModal(null)}
+          />
         )}
       </div>
     </RoleGate>
