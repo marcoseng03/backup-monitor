@@ -16,7 +16,10 @@ model AdminUser {
   name         String   @default("Administrador")
   role         String   @default("admin") // admin | operator | viewer
   active       Boolean  @default(true)
+  /// null = ilimitado | 0 = nao pode gerar | N = ate N licencas geradas por este usuario
+  maxLicensesCreate Int?
   createdAt    DateTime @default(now())
+  licensesCreated License[] @relation("LicenseCreator")
 }
 
 model License {
@@ -31,10 +34,16 @@ model License {
   status         String    @default("issued") // issued | active | revoked | expired
   maxMachines    Int       @default(1)
   pushKeyToClients Boolean  @default(false) // apos renovar, envia nova chave no heartbeat
+  createdById    String?
+  createdBy      AdminUser? @relation("LicenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   activations    Activation[]
   clients        Client[]
+  clientLicenses ClientLicense[]
+
+  @@index([customerName])
+  @@index([createdById])
 }
 
 model Activation {
@@ -80,8 +89,23 @@ model Client {
   updatedAt       DateTime @updatedAt
   license         License? @relation(fields: [licenseId], references: [id])
   events          BackupEvent[]
+  clientLicenses  ClientLicense[]
 
   @@index([lastSeenAt])
+}
+
+/// Varias licencas podem estar ligadas ao mesmo cliente (varias maquinas / sedes)
+model ClientLicense {
+  id        String   @id @default(cuid())
+  clientId  String
+  licenseId String
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  license   License  @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, licenseId])
+  @@index([licenseId])
 }
 
 model BackupEvent {

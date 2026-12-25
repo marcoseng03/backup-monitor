@@ -39,6 +39,7 @@ export async function GET() {
       name: true,
       role: true,
       active: true,
+      maxLicensesCreate: true,
       createdAt: true,
     },
   });
@@ -71,21 +72,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "E-mail ja cadastrado" }, { status: 400 });
   }
 
-  if (role === "admin" || role === "operator") {
-    const max = await getMaxLicenseCreators();
-    const used = await countLicenseCreators();
-    if (used >= max) {
-      return NextResponse.json(
-        { error: `Limite de usuarios que gerenciam licencas atingido (${used}/${max}). Ajuste em Configuracoes ou use perfil viewer.` },
-        { status: 400 }
-      );
-    }
-  }
-
   const passwordHash = await hashPassword(password);
+  let maxLicensesCreate: number | null = null;
+  if (body.maxLicensesCreate === 0 || body.maxLicensesCreate === "0") maxLicensesCreate = 0;
+  else if (body.maxLicensesCreate != null && body.maxLicensesCreate !== "" && body.maxLicensesCreate !== "unlimited") {
+    maxLicensesCreate = Math.max(0, Math.min(100000, Number(body.maxLicensesCreate)));
+  }
+  // viewer default 0 licenses unless specified
+  if (role === "viewer" && body.maxLicensesCreate === undefined) maxLicensesCreate = 0;
+  if ((role === "admin" || role === "operator") && body.maxLicensesCreate === undefined) maxLicensesCreate = null;
+
   const user = await prisma.adminUser.create({
-    data: { email, name, passwordHash, role, active: true },
-    select: { id: true, email: true, name: true, role: true, active: true },
+    data: { email, name, passwordHash, role, active: true, maxLicensesCreate },
+    select: { id: true, email: true, name: true, role: true, active: true, maxLicensesCreate: true },
   });
   return NextResponse.json({ ok: true, user });
 }
@@ -113,16 +112,6 @@ export async function PATCH(req: Request) {
   const data: any = {};
   if (body.name != null) data.name = String(body.name);
   if (body.role && ["admin", "operator", "viewer"].includes(body.role)) {
-    if ((body.role === "admin" || body.role === "operator") && target.role === "viewer") {
-      const max = await getMaxLicenseCreators();
-      const used = await countLicenseCreators();
-      if (used >= max) {
-        return NextResponse.json(
-          { error: `Limite de usuarios com permissao de licencas (${used}/${max}).` },
-          { status: 400 }
-        );
-      }
-    }
     data.role = body.role;
   }
   if (body.role && !["admin", "operator", "viewer"].includes(body.role)) {
@@ -130,6 +119,13 @@ export async function PATCH(req: Request) {
     data.role = String(body.role).slice(0, 40);
   }
   if (body.active != null) data.active = !!body.active;
+  if (body.maxLicensesCreate !== undefined) {
+    if (body.maxLicensesCreate === null || body.maxLicensesCreate === "" || body.maxLicensesCreate === "unlimited") {
+      data.maxLicensesCreate = null;
+    } else {
+      data.maxLicensesCreate = Math.max(0, Math.min(100000, Number(body.maxLicensesCreate)));
+    }
+  }
   if (body.password) {
     const strength = isStrongPassword(String(body.password));
     if (!strength.ok) return NextResponse.json({ error: strength.msg }, { status: 400 });

@@ -11,10 +11,21 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     include: {
       activations: { where: { active: true } },
-      clients: { select: { id: true, displayName: true, lastSeenAt: true } },
+      clients: { select: { id: true, displayName: true, machineId: true, lastSeenAt: true } },
+      createdBy: { select: { id: true, name: true, email: true } },
+      clientLicenses: { include: { client: { select: { id: true, displayName: true, machineId: true } } } },
     },
   });
-  return NextResponse.json({ licenses });
+  const me = await prisma.adminUser.findUnique({ where: { id: admin.id } });
+  const usedByMe = await prisma.license.count({ where: { createdById: admin.id } });
+  return NextResponse.json({
+    licenses,
+    myQuota: {
+      max: me?.maxLicensesCreate ?? null,
+      used: usedByMe,
+      unlimited: me?.maxLicensesCreate == null,
+    },
+  });
 }
 
 export async function POST(req: Request) {
@@ -22,6 +33,21 @@ export async function POST(req: Request) {
   if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
 
   try {
+    // Cota por usuario: null=ilimitado, 0=bloqueado, N=limite
+    const me = await prisma.adminUser.findUnique({ where: { id: admin.id } });
+    const quota = me?.maxLicensesCreate;
+    if (quota === 0) {
+      return NextResponse.json({ error: "Seu usuario nao tem permissao para gerar licencas (cota 0)." }, { status: 403 });
+    }
+    if (quota != null && quota > 0) {
+      const used = await prisma.license.count({ where: { createdById: admin.id } });
+      if (used >= quota) {
+        return NextResponse.json({
+          error: `Cota de licencas esgotada para seu usuario (${used}/${quota}).`,
+        }, { status: 403 });
+      }
+    }
+
     const body = await req.json();
     const customerName = String(body.customerName || "").trim();
     const customerEmail = String(body.customerEmail || "").trim() || null;
@@ -55,6 +81,7 @@ export async function POST(req: Request) {
         expiresAt,
         status: "issued",
         maxMachines,
+        createdById: admin.id,
       },
     });
 

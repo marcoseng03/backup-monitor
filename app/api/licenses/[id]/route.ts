@@ -145,10 +145,22 @@ export async function PATCH(req: Request, { params }: Ctx) {
     });
     await prisma.license.update({ where: { id: params.id }, data: { status: "active" } });
     // opcional: atualiza client
-    await prisma.client.updateMany({
-      where: { machineId },
-      data: { licenseId: params.id },
-    });
+    const clients = await prisma.client.findMany({ where: { machineId } });
+    for (const c of clients) {
+      await prisma.client.update({
+        where: { id: c.id },
+        data: { licenseId: params.id },
+      });
+      try {
+        await prisma.clientLicense.upsert({
+          where: { clientId_licenseId: { clientId: c.id, licenseId: params.id } },
+          create: { clientId: c.id, licenseId: params.id, isPrimary: true },
+          update: { isPrimary: true },
+        });
+      } catch {
+        /* tabela pode nao existir ainda */
+      }
+    }
     return NextResponse.json({ ok: true, message: "Maquina vinculada a licenca" });
   }
 

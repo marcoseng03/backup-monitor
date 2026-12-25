@@ -50,6 +50,7 @@ export default function LicensesPage() {
     if (res.ok) {
       const data = await res.json();
       setLicenses(data.licenses || []);
+      if (data.myQuota) setMyQuota(data.myQuota);
     }
   }
 
@@ -241,6 +242,17 @@ export default function LicensesPage() {
     
     <div>
       <h1>Licencas</h1>
+      {myQuota && (
+        <p className="muted">
+          Sua cota:{" "}
+          {myQuota.unlimited
+            ? `ilimitada (ja gerou ${myQuota.used})`
+            : myQuota.max === 0
+              ? "voce nao pode gerar licencas"
+              : `${myQuota.used} / ${myQuota.max} usadas`}
+          . O mesmo cliente pode ter varias licencas (varias maquinas/sedes).
+        </p>
+      )}
       <p className="muted">Gere, visualize, copie, edite ou exclua. A chave BS-1... fica salva no banco.</p>
 
       <div className="card">

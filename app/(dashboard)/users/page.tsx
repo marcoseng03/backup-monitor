@@ -11,6 +11,7 @@ type User = {
   role: string;
   active: boolean;
   isOwner?: boolean;
+  maxLicensesCreate?: number | null;
 };
 
 type RoleOpt = { key: string; name: string };
@@ -21,6 +22,7 @@ export default function UsersPage() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("viewer");
+  const [maxLicensesCreate, setMaxLicensesCreate] = useState<string>("0"); // "" = ilimitado
   const [modal, setModal] = useState<{ title: string; message: string } | null>(null);
   const [edit, setEdit] = useState<User | null>(null);
   const [editName, setEditName] = useState("");
@@ -68,7 +70,13 @@ export default function UsersPage() {
     const res = await fetch("/api/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, name, password, role }),
+      body: JSON.stringify({
+        email,
+        name,
+        password,
+        role,
+        maxLicensesCreate: maxLicensesCreate === "" ? null : Number(maxLicensesCreate),
+      }),
     });
     const data = await res.json();
     setModal({
@@ -82,6 +90,7 @@ export default function UsersPage() {
       setName("");
       setPassword("");
       setRole("viewer");
+      setMaxLicensesCreate("0");
       load();
     }
   }
@@ -92,11 +101,18 @@ export default function UsersPage() {
     setEditRole(u.role);
     setEditPassword("");
     setEditActive(u.active);
+    setMaxLicensesCreate(u.maxLicensesCreate == null ? "" : String(u.maxLicensesCreate));
   }
 
   async function saveEdit() {
     if (!edit) return;
-    const body: any = { id: edit.id, name: editName, role: editRole, active: editActive };
+    const body: any = {
+      id: edit.id,
+      name: editName,
+      role: editRole,
+      active: editActive,
+      maxLicensesCreate: maxLicensesCreate === "" ? null : Number(maxLicensesCreate),
+    };
     if (editPassword.trim()) body.password = editPassword.trim();
     const res = await fetch("/api/users", {
       method: "PATCH",
@@ -220,6 +236,16 @@ export default function UsersPage() {
                 ))}
               </select>
             </div>
+            <div className="form-row">
+              <label>Cota de licencas (vazio = ilimitado, 0 = nenhuma)</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="Ilimitado se vazio"
+                value={maxLicensesCreate}
+                onChange={(e) => setMaxLicensesCreate(e.target.value)}
+              />
+            </div>
           </div>
           <button type="button" onClick={createUser}>
             Criar usuario
@@ -236,6 +262,8 @@ export default function UsersPage() {
                     <strong>{u.name}</strong>
                     <div className="muted" style={{ fontSize: 13 }}>
                       {u.email}
+                      {" · cota licencas: "}
+                      {u.maxLicensesCreate == null ? "ilimitado" : u.maxLicensesCreate}
                     </div>
                   </div>
                   <span className={`badge ${u.active ? "ok" : "muted"}`}>
@@ -265,8 +293,10 @@ export default function UsersPage() {
         </div>
 
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Limite quem gerencia licencas</h2>
-          <p className="muted">Maximo de usuarios ativos admin/operator.</p>
+          <h2 style={{ marginTop: 0 }}>Limite global legado (opcional)</h2>
+          <p className="muted">
+            Preferivel definir cota por usuario (campo acima). Este valor global e legado.
+          </p>
           <div className="form-row" style={{ maxWidth: 160 }}>
             <label>Maximo</label>
             <input
@@ -355,6 +385,15 @@ export default function UsersPage() {
                   type="password"
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
+                />
+              </div>
+              <div className="form-row">
+                <label>Cota de licencas (vazio = ilimitado)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={maxLicensesCreate}
+                  onChange={(e) => setMaxLicensesCreate(e.target.value)}
                 />
               </div>
               <label className="check-line">
