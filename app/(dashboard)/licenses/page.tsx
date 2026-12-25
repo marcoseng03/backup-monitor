@@ -24,7 +24,7 @@ type License = {
   activations: Activation[];
 };
 
-const PAGE = 8;
+const PAGE_SIZE = 10;
 
 export default function LicensesPage() {
   const [licenses, setLicenses] = useState<License[]>([]);
@@ -43,7 +43,7 @@ export default function LicensesPage() {
   const [editNote, setEditNote] = useState("");
   const [copyMsg, setCopyMsg] = useState("");
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(0);
+  const [visible, setVisible] = useState(10);
   const [sortBy, setSortBy] = useState("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
@@ -92,9 +92,9 @@ export default function LicensesPage() {
     return list;
   }, [licenses, q, sortBy, sortDir]);
 
-  useEffect(() => setPage(0), [q, sortBy, sortDir]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
-  const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
+  useEffect(() => setVisible(10), [q, sortBy, sortDir]);
+  const slice = filtered.slice(0, visible);
+  const hasMore = filtered.length > visible;
 
   async function generate(e: React.FormEvent) {
     e.preventDefault();
@@ -378,11 +378,15 @@ export default function LicensesPage() {
         </div>
       ))}
 
-      {filtered.length > PAGE && (
-        <div className="pager">
-          <button type="button" className="secondary" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>Anterior</button>
-          <span>{page + 1}/{totalPages}</span>
-          <button type="button" className="secondary" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>Proximo</button>
+      {hasMore && (
+        <div className="pager show-more">
+          <span className="muted">Mostrando {slice.length} de {filtered.length}</span>
+          <button type="button" className="secondary" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
+            Mostrar mais
+          </button>
+          <button type="button" className="secondary" onClick={() => setVisible(filtered.length)}>
+            Mostrar todos
+          </button>
         </div>
       )}
 

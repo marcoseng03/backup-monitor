@@ -29,7 +29,7 @@ type ClientRow = {
   license?: { customerName: string; status: string; expiresAt?: string; publicId?: string } | null;
 };
 
-const PAGE = 8;
+const PAGE_SIZE = 10;
 
 function fmt(iso?: string | null) {
   if (!iso) return "—";
@@ -56,7 +56,7 @@ export function MonitorBoard() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(0);
+  const [visible, setVisible] = useState(10);
   /** 0 = so manual | segundos entre polls */
   const [refreshSec, setRefreshSec] = useState<number>(() => {
     if (typeof window === "undefined") return 30;
@@ -186,10 +186,10 @@ export function MonitorBoard() {
     return list;
   }, [clients, focusFilter, q, sortBy, sortDir]);
 
-  useEffect(() => setPage(0), [q, focusFilter, sortBy, sortDir]);
+  useEffect(() => setVisible(10), [q, focusFilter, sortBy, sortDir]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
-  const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
+  const slice = filtered.slice(0, visible);
+  const hasMore = filtered.length > visible;
 
   function removeClient(id: string, name: string) {
     setModal({
@@ -607,16 +607,24 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
         />
       )}
 
-      {filtered.length > PAGE && (
-        <div className="pager">
-          <button type="button" className="secondary" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>
-            Anterior
-          </button>
-          <span>
-            {page + 1} / {totalPages} ({filtered.length})
+      {hasMore && (
+        <div className="pager show-more">
+          <span className="muted">
+            Mostrando {slice.length} de {filtered.length}
           </span>
-          <button type="button" className="secondary" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
-            Proximo
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setVisible((v) => v + PAGE_SIZE)}
+          >
+            Mostrar mais ({Math.min(PAGE_SIZE, filtered.length - visible)} )
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setVisible(filtered.length)}
+          >
+            Mostrar todos
           </button>
         </div>
       )}

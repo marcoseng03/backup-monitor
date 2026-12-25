@@ -18,12 +18,12 @@ type ClientRow = {
   databasesCount: number;
 };
 
-const PAGE = 10;
+const PAGE_SIZE = 10;
 
 export default function ClientsPage() {
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(0);
+  const [visible, setVisible] = useState(10);
   const [sortBy, setSortBy] = useState("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
@@ -96,9 +96,9 @@ export default function ClientsPage() {
     return list;
   }, [clients, q, sortBy, sortDir]);
 
-  useEffect(() => setPage(0), [q]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE));
-  const slice = filtered.slice(page * PAGE, page * PAGE + PAGE);
+  useEffect(() => setVisible(10), [q]);
+  const slice = filtered.slice(0, visible);
+  const hasMore = filtered.length > visible;
 
   return (
     <div>
@@ -184,16 +184,14 @@ export default function ClientsPage() {
         />
       )}
 
-      {filtered.length > PAGE && (
-        <div className="pager">
-          <button type="button" className="secondary" disabled={page <= 0} onClick={() => setPage((p) => p - 1)}>
-            Anterior
+      {hasMore && (
+        <div className="pager show-more">
+          <span className="muted">Mostrando {slice.length} de {filtered.length}</span>
+          <button type="button" className="secondary" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
+            Mostrar mais
           </button>
-          <span>
-            {page + 1}/{totalPages}
-          </span>
-          <button type="button" className="secondary" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
-            Proximo
+          <button type="button" className="secondary" onClick={() => setVisible(filtered.length)}>
+            Mostrar todos
           </button>
         </div>
       )}

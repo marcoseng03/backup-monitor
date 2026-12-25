@@ -24,6 +24,8 @@ export default function UsersPage() {
   const [role, setRole] = useState("viewer");
   const [sortBy, setSortBy] = useState("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [visible, setVisible] = useState(10);
+
 
   const [maxLicensesCreate, setMaxLicensesCreate] = useState<string>("0"); // "" = ilimitado
   const [modal, setModal] = useState<{ title: string; message: string } | null>(null);
@@ -272,7 +274,8 @@ export default function UsersPage() {
             </button>
           </div>
           <div className="stack-gap">
-            {([...users].sort((a, b) => {
+            {(() => {
+            const sorted = [...users].sort((a, b) => {
               const dir = sortDir === "asc" ? 1 : -1;
               let cmp = 0;
               if (sortBy === "email") cmp = a.email.localeCompare(b.email);
@@ -280,7 +283,9 @@ export default function UsersPage() {
               else if (sortBy === "status") cmp = Number(b.active) - Number(a.active);
               else cmp = a.name.localeCompare(b.name, "pt-BR");
               return cmp * dir;
-            })).map((u) => (
+            });
+            const list = sorted.slice(0, visible);
+            return list.map((u) => (
               <div className="entity-card" key={u.id}>
                 <div className="title-row">
                   <div>
@@ -315,6 +320,19 @@ export default function UsersPage() {
               </div>
             ))}
           </div>
+        );
+          })()}
+          {users.length > visible && (
+            <div className="pager show-more" style={{ marginTop: 12 }}>
+              <span className="muted">Mostrando {Math.min(visible, users.length)} de {users.length}</span>
+              <button type="button" className="secondary" onClick={() => setVisible((v) => v + 10)}>
+                Mostrar mais
+              </button>
+              <button type="button" className="secondary" onClick={() => setVisible(users.length)}>
+                Mostrar todos
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="card">

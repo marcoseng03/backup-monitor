@@ -34,6 +34,8 @@ export default function AlertsPage() {
   const [sortBy, setSortBy] = useState("date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [refreshSec, setRefreshSec] = useState(30);
+  const [visible, setVisible] = useState(10);
+
 
 
 
@@ -238,14 +240,16 @@ export default function AlertsPage() {
           {sortDir === "asc" ? "↑" : "↓"}
         </button>
       </div>
-      {[...alerts].sort((a, b) => {
+      {(() => {
+        const sorted = [...alerts].sort((a, b) => {
         const dir = sortDir === "asc" ? 1 : -1;
         let cmp = 0;
         if (sortBy === "level") cmp = String((a as any).level || "").localeCompare(String((b as any).level || ""));
         else if (sortBy === "client") cmp = String((a as any).clientName || (a as any).message || "").localeCompare(String((b as any).clientName || (b as any).message || ""));
         else cmp = new Date((a as any).createdAt || 0).getTime() - new Date((b as any).createdAt || 0).getTime();
         return cmp * dir;
-      }).map((a) => (
+      });
+      return sorted.slice(0, visible).map((a) => (
         <div className="entity-card" key={a.id} style={{ opacity: a.read ? 0.7 : 1 }}>
           <div className="title-row">
             <strong>{a.title}</strong>
@@ -259,7 +263,19 @@ export default function AlertsPage() {
           </div>
           <p style={{ marginBottom: 0, overflowWrap: "anywhere" }}>{a.message}</p>
         </div>
-      ))}
+      ));
+      })()}
+      {alerts.length > visible && (
+        <div className="pager show-more">
+          <span className="muted">Mostrando {Math.min(visible, alerts.length)} de {alerts.length}</span>
+          <button type="button" className="secondary" onClick={() => setVisible((v) => v + 10)}>
+            Mostrar mais
+          </button>
+          <button type="button" className="secondary" onClick={() => setVisible(alerts.length)}>
+            Mostrar todos
+          </button>
+        </div>
+      )}
     </div>
     </RoleGate>
   );
