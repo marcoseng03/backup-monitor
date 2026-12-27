@@ -188,6 +188,8 @@ model AppRelease {
   autoUpdateHour    Int      @default(4)   // hora America/Sao_Paulo
   autoUpdateMinute  Int      @default(0)
   lastAutoUpdateAt  DateTime?
+  /// JSON array de nomes de arquivos ocultos da lista (ex: ["BackupSystem-1.2.0.zip"])
+  hiddenArtifacts   String   @default("[]")
   updatedAt         DateTime @updatedAt
 }
 

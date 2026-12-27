@@ -43,7 +43,15 @@ export async function GET(req: Request) {
   const rel = await getOrCreate();
   const url = new URL(req.url);
   const origin = url.origin;
-  const artifacts = listBundledArtifacts();
+  let hidden: string[] = [];
+  try {
+    hidden = JSON.parse((rel as any).hiddenArtifacts || "[]");
+    if (!Array.isArray(hidden)) hidden = [];
+  } catch {
+    hidden = [];
+  }
+  const allArtifacts = listBundledArtifacts();
+  const artifacts = allArtifacts.filter((a) => !hidden.includes(a.name));
 
   return NextResponse.json({
     version: rel.version,
@@ -55,6 +63,7 @@ export async function GET(req: Request) {
     autoUpdateMinute: (rel as any).autoUpdateMinute ?? 0,
     lastAutoUpdateAt: (rel as any).lastAutoUpdateAt ?? null,
     artifacts,
+    hiddenArtifacts: hidden,
     suggestedUrls: artifacts.map((a) => `${origin}${a.path}`),
   });
 }
@@ -80,4 +89,63 @@ export async function PUT(req: Request) {
     update: data,
   });
   return NextResponse.json({ ok: true, release: rel });
+}
+
+
+/** Oculta artefato da lista. Na Vercel o arquivo so some do Git com push removendo public/releases/nome. */
+export async function DELETE(req: Request) {
+  const admin = await requireRole("admin");
+  if (!admin) return NextResponse.json({ error: "Nao autorizado" }, { status: 401 });
+
+  const url = new URL(req.url);
+  const name = String(url.searchParams.get("name") || "").trim();
+  if (!name || name.includes("..") || name.includes("/") || name.includes("\\")) {
+    return NextResponse.json({ error: "nome invalido" }, { status: 400 });
+  }
+
+  const rel = await getOrCreate();
+  let hidden: string[] = [];
+  try {
+    hidden = JSON.parse((rel as any).hiddenArtifacts || "[]");
+    if (!Array.isArray(hidden)) hidden = [];
+  } catch {
+    hidden = [];
+  }
+  if (!hidden.includes(name)) hidden.push(name);
+
+  // tenta apagar do disco (funciona em local / nao na Vercel read-only)
+  let deletedFromDisk = false;
+  try {
+    const full = path.join(process.cwd(), "public", "releases", name);
+    if (fs.existsSync(full)) {
+      fs.unlinkSync(full);
+      deletedFromDisk = true;
+    }
+  } catch {
+    deletedFromDisk = false;
+  }
+
+  let downloadUrl = rel.downloadUrl || "";
+  if (downloadUrl.includes(name)) {
+    downloadUrl = "";
+  }
+
+  await prisma.appRelease.update({
+    where: { id: "current" },
+    data: {
+      hiddenArtifacts: JSON.stringify(hidden),
+      downloadUrl,
+    } as any,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    deletedFromDisk,
+    hidden,
+    message: deletedFromDisk
+      ? "Arquivo removido do disco e ocultado da lista."
+      : "Ocultado da lista. Na Vercel, remova tambem do Git: public/releases/" +
+        name +
+        " e faca push.",
+  });
 }

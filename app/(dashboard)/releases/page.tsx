@@ -41,6 +41,14 @@ export default function ReleasesPage() {
     load();
   }, []);
 
+  async function removeArtifact(name: string) {
+    if (!confirm(`Remover/ocultar "${name}" da lista de releases?`)) return;
+    const res = await fetch(`/api/releases?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    alert(data.message || (res.ok ? "Removido" : data.error || "Falha"));
+    load();
+  }
+
   async function save() {
     setBusy(true);
     try {
@@ -111,17 +119,22 @@ export default function ReleasesPage() {
               <p className="muted" style={{ fontSize: 12, overflowWrap: "anywhere" }}>
                 {suggested[i] || a.path}
               </p>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  setDownloadUrl(suggested[i] || a.path);
-                  const m = a.name.match(/(\d+\.\d+\.\d+)/);
-                  if (m) setVersion(m[1]);
-                }}
-              >
-                Usar este pacote
-              </button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setDownloadUrl(suggested[i] || a.path);
+                    const m = a.name.match(/(\d+\.\d+\.\d+)/);
+                    if (m) setVersion(m[1]);
+                  }}
+                >
+                  Usar este pacote
+                </button>
+                <button type="button" className="danger" onClick={() => removeArtifact(a.name)}>
+                  Excluir / ocultar
+                </button>
+              </div>
             </div>
           ))
         )}
