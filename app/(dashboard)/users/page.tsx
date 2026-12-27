@@ -13,6 +13,8 @@ type User = {
   isOwner?: boolean;
   maxLicensesCreate?: number | null;
   seeAllGroups?: boolean;
+  groupIds?: string[];
+  groups?: { id: string; name: string }[];
 };
 
 type RoleOpt = { key: string; name: string };
@@ -32,6 +34,9 @@ export default function UsersPage() {
   const [editActive, setEditActive] = useState(true);
   const [editQuota, setEditQuota] = useState<string>("");
   const [editSeeAll, setEditSeeAll] = useState(false);
+  const [editGroupIds, setEditGroupIds] = useState<string[]>([]);
+  const [allGroups, setAllGroups] = useState<{ id: string; name: string }[]>([]);
+
   const [roles, setRoles] = useState<RoleOpt[]>([
     { key: "viewer", name: "viewer" },
     { key: "operator", name: "operator" },
@@ -72,6 +77,14 @@ export default function UsersPage() {
   useEffect(() => {
     load();
     loadSettings();
+    fetch("/api/groups", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.groups)) {
+          setAllGroups(d.groups.map((g: any) => ({ id: g.id, name: g.name })));
+        }
+      })
+      .catch(() => {});
   }, [load, loadSettings]);
 
   const sortedUsers = useMemo(() => {
@@ -127,6 +140,8 @@ export default function UsersPage() {
     setEditActive(u.active);
     setEditQuota(u.maxLicensesCreate == null ? "" : String(u.maxLicensesCreate));
     setEditSeeAll(!!u.seeAllGroups);
+    setEditGroupIds(u.groupIds || (u.groups || []).map((g) => g.id));
+
   }
 
   async function saveEdit() {
@@ -138,6 +153,8 @@ export default function UsersPage() {
       active: editActive,
       maxLicensesCreate: editQuota === "" ? null : Number(editQuota),
       seeAllGroups: editSeeAll,
+      groupIds: editGroupIds,
+
     };
     if (editPassword.trim()) body.password = editPassword.trim();
     const res = await fetch("/api/users", {
@@ -308,6 +325,11 @@ export default function UsersPage() {
                       {u.email}
                       {" · cota licencas: "}
                       {u.maxLicensesCreate == null ? "ilimitado" : u.maxLicensesCreate}
+                      {u.seeAllGroups
+                        ? " · todos os grupos"
+                        : u.groups && u.groups.length
+                          ? ` · grupos: ${u.groups.map((g) => g.name).join(", ")}`
+                          : " · sem grupo"}
                     </div>
                   </div>
                   <span className={`badge ${u.active ? "ok" : "muted"}`}>
@@ -481,6 +503,35 @@ export default function UsersPage() {
                 />
                 Ver todos os grupos (como o dono)
               </label>
+              {!editSeeAll && (
+                <div className="form-row">
+                  <label>Grupos que este usuario pode ver</label>
+                  {allGroups.length === 0 ? (
+                    <p className="muted" style={{ fontSize: 13 }}>
+                      Nenhum grupo criado. Va em Menu → Grupos.
+                    </p>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {allGroups.map((g) => (
+                        <label key={g.id} className="check-line">
+                          <input
+                            type="checkbox"
+                            checked={editGroupIds.includes(g.id)}
+                            onChange={(e) => {
+                              setEditGroupIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, g.id]
+                                  : prev.filter((x) => x !== g.id)
+                              );
+                            }}
+                          />
+                          {g.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
                 <button type="button" onClick={saveEdit}>
                   Salvar

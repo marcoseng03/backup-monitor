@@ -8,7 +8,6 @@ type Group = {
   id: string;
   name: string;
   description?: string | null;
-  color?: string | null;
   _count?: { clients: number; members: number };
   members?: Member[];
 };
@@ -22,8 +21,11 @@ export default function GroupsPage() {
   const [description, setDescription] = useState("");
   const [users, setUsers] = useState<User[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
-  const [selected, setSelected] = useState<Group | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const selected = groups.find((g) => g.id === selectedId) || null;
 
   const load = useCallback(async () => {
     const res = await fetch("/api/groups", { cache: "no-store" });
@@ -35,7 +37,6 @@ export default function GroupsPage() {
   }, []);
 
   const loadUsersClients = useCallback(async () => {
-    if (!canManage) return;
     const [u, c] = await Promise.all([
       fetch("/api/users", { cache: "no-store" }),
       fetch("/api/clients", { cache: "no-store" }),
@@ -54,17 +55,18 @@ export default function GroupsPage() {
         }))
       );
     }
-  }, [canManage]);
+  }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
-    loadUsersClients();
-  }, [loadUsersClients]);
+    if (canManage) loadUsersClients();
+  }, [canManage, loadUsersClients]);
 
   async function createGroup() {
+    setBusy(true);
     const res = await fetch("/api/groups", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -72,59 +74,71 @@ export default function GroupsPage() {
     });
     const data = await res.json();
     setMsg(res.ok ? "Grupo criado" : data.error || "Erro");
+    setBusy(false);
     if (res.ok) {
       setName("");
       setDescription("");
-      load();
+      await load();
+      if (data.group?.id) setSelectedId(data.group.id);
     }
   }
 
   async function removeGroup(id: string) {
-    if (!confirm("Excluir grupo? Clientes ficam sem grupo.")) return;
+    if (!confirm("Excluir grupo? Clientes ficam sem grupo; usuarios perdem o vinculo.")) return;
     await fetch(`/api/groups?id=${id}`, { method: "DELETE" });
-    if (selected?.id === id) setSelected(null);
-    load();
+    if (selectedId === id) setSelectedId(null);
+    await load();
   }
 
   async function addMember(groupId: string, userId: string) {
-    await fetch("/api/groups", {
+    if (!userId) return;
+    setBusy(true);
+    setMsg("");
+    const res = await fetch("/api/groups", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: groupId, addMemberUserId: userId }),
     });
-    load();
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setMsg(data.error || "Falha ao vincular usuario");
+      return;
+    }
+    setMsg("Usuario vinculado ao grupo");
+    await load();
   }
 
   async function removeMember(groupId: string, userId: string) {
+    setBusy(true);
     await fetch("/api/groups", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: groupId, removeMemberUserId: userId }),
     });
-    load();
+    setBusy(false);
+    setMsg("Usuario removido do grupo");
+    await load();
   }
 
   async function setClientGroup(clientId: string, groupId: string | null) {
-    if (!groupId) {
-      // unassign: need any group patch - use clear via update on first group workaround
-      // send setClient with groupId null using selected or a dummy
-      const gid = selected?.id || groups[0]?.id;
-      if (!gid) return;
-      await fetch("/api/groups", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: gid, setClientId: clientId, groupId: null }),
-      });
-    } else {
-      await fetch("/api/groups", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: groupId, setClientId: clientId }),
-      });
-    }
-    loadUsersClients();
-    load();
+    const gid = groupId || selectedId || groups[0]?.id;
+    if (!gid && groupId) return;
+    if (!groupId && !gid) return;
+    await fetch("/api/groups", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: groupId || gid,
+        setClientId: clientId,
+        groupId: groupId,
+      }),
+    });
+    await loadUsersClients();
+    await load();
   }
+
+  const memberIds = new Set((selected?.members || []).map((m) => m.user.id));
 
   return (
     <RoleGate minRole="viewer">
@@ -133,13 +147,17 @@ export default function GroupsPage() {
           <div className="page-hero-text">
             <h1>Grupos</h1>
             <p className="muted">
-              Separe clientes por empresa ou carteira. Usuarios membros de um grupo so veem esses
-              clientes. O dono do sistema ve todos.
+              1) Crie um grupo · 2) Vincule <strong>usuarios</strong> ao grupo · 3) Coloque{" "}
+              <strong>clientes</strong> no grupo. O usuario so vera esses clientes no Monitor.
             </p>
           </div>
         </header>
 
-        {msg && <div className="alert ok">{msg}</div>}
+        {msg && (
+          <div className="alert ok" style={{ marginBottom: 12 }}>
+            {msg}
+          </div>
+        )}
 
         {canManage && (
           <div className="card">
@@ -147,108 +165,134 @@ export default function GroupsPage() {
             <div className="form-grid two">
               <div className="form-row">
                 <label>Nome</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Empresa X" />
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ex: Empresa Alpha"
+                />
               </div>
               <div className="form-row">
                 <label>Descricao</label>
                 <input value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
             </div>
-            <button type="button" onClick={createGroup}>
+            <button type="button" disabled={busy || !name.trim()} onClick={createGroup}>
               Criar grupo
             </button>
           </div>
         )}
 
-        <div className="stack-gap">
-          {groups.map((g) => (
-            <div className="entity-card" key={g.id}>
-              <div className="title-row">
-                <div>
-                  <strong>{g.name}</strong>
-                  {g.description && (
-                    <div className="muted" style={{ fontSize: 13 }}>
-                      {g.description}
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Lista de grupos</h2>
+          <div className="stack-gap">
+            {groups.map((g) => (
+              <div
+                className="entity-card"
+                key={g.id}
+                style={{
+                  outline: selectedId === g.id ? "2px solid rgba(59,130,246,0.6)" : undefined,
+                }}
+              >
+                <div className="title-row">
+                  <div>
+                    <strong>{g.name}</strong>
+                    {g.description && (
+                      <div className="muted" style={{ fontSize: 13 }}>
+                        {g.description}
+                      </div>
+                    )}
+                    <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                      Usuarios:{" "}
+                      {(g.members || []).length
+                        ? (g.members || []).map((m) => m.user.name).join(", ")
+                        : "nenhum vinculado"}
                     </div>
-                  )}
+                  </div>
+                  <span className="badge muted">
+                    {g._count?.clients ?? 0} clientes · {g._count?.members ?? 0} usuarios
+                  </span>
                 </div>
-                <span className="badge muted">
-                  {g._count?.clients ?? 0} clientes · {g._count?.members ?? 0} usuarios
-                </span>
+                {canManage && (
+                  <div className="entity-actions">
+                    <button type="button" onClick={() => setSelectedId(g.id)}>
+                      Vincular usuarios / clientes
+                    </button>
+                    <button type="button" className="danger" onClick={() => removeGroup(g.id)}>
+                      Excluir
+                    </button>
+                  </div>
+                )}
               </div>
-              {canManage && (
-                <div className="entity-actions">
-                  <button type="button" className="secondary" onClick={() => setSelected(g)}>
-                    Gerenciar
-                  </button>
-                  <button type="button" className="danger" onClick={() => removeGroup(g.id)}>
-                    Excluir
-                  </button>
-                </div>
-              )}
-              {!canManage && g.members && g.members.length > 0 && (
-                <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
-                  Membros: {g.members.map((m) => m.user.name).join(", ")}
-                </p>
-              )}
-            </div>
-          ))}
-          {groups.length === 0 && (
-            <div className="card muted">Nenhum grupo ainda. Crie um para organizar clientes.</div>
-          )}
+            ))}
+            {groups.length === 0 && (
+              <p className="muted">Nenhum grupo. Crie o primeiro acima.</p>
+            )}
+          </div>
         </div>
 
         {selected && canManage && (
-          <div className="card" style={{ marginTop: 16 }}>
-            <h2 style={{ marginTop: 0 }}>Gerenciar: {selected.name}</h2>
-            <h3>Usuarios do grupo</h3>
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Vinculos do grupo: {selected.name}</h2>
+
+            <h3>Usuarios que veem este grupo</h3>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Escolha um usuario abaixo para vincula-lo. Ele passara a ver somente os clientes dos
+              grupos em que estiver (exceto se tiver &quot;ver todos os grupos&quot;).
+            </p>
+            {(selected.members || []).length === 0 && (
+              <p className="muted">Nenhum usuario neste grupo ainda.</p>
+            )}
             <ul style={{ paddingLeft: 18 }}>
               {(selected.members || []).map((m) => (
-                <li key={m.user.id}>
-                  {m.user.name} ({m.user.email}){" "}
+                <li key={m.user.id} style={{ marginBottom: 8 }}>
+                  <strong>{m.user.name}</strong>{" "}
+                  <span className="muted">({m.user.email})</span>{" "}
                   <button
                     type="button"
                     className="danger"
+                    disabled={busy}
                     onClick={() => removeMember(selected.id, m.user.id)}
                   >
-                    Remover
+                    Desvincular
                   </button>
                 </li>
               ))}
             </ul>
-            <div className="form-row">
-              <label>Adicionar usuario</label>
+            <div className="form-row" style={{ maxWidth: 420 }}>
+              <label>Vincular usuario ao grupo</label>
               <select
+                key={selected.id + "-" + (selected.members || []).length}
                 defaultValue=""
+                disabled={busy}
                 onChange={(e) => {
-                  if (e.target.value) {
-                    addMember(selected.id, e.target.value);
-                    e.target.value = "";
-                  }
+                  const v = e.target.value;
+                  if (v) addMember(selected.id, v);
                 }}
               >
-                <option value="">Selecione...</option>
+                <option value="">Selecione o usuario...</option>
                 {users
-                  .filter((u) => !(selected.members || []).some((m) => m.user.id === u.id))
+                  .filter((u) => !memberIds.has(u.id))
                   .map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.name} ({u.email})
+                      {u.name} — {u.email}
                     </option>
                   ))}
               </select>
             </div>
+            {users.length === 0 && (
+              <p className="muted">
+                Lista de usuarios vazia. Confirme que sua conta e admin e que existem usuarios
+                cadastrados em Usuarios.
+              </p>
+            )}
 
-            <h3>Clientes neste grupo</h3>
+            <h3 style={{ marginTop: 24 }}>Clientes neste grupo</h3>
+            <p className="muted" style={{ fontSize: 13 }}>
+              Defina a qual grupo cada cliente pertence.
+            </p>
             <div className="stack-gap">
               {clients.map((c) => (
-                <div
-                  key={c.id}
-                  className="entity-card"
-                  style={{
-                    opacity: c.groupId === selected.id || !c.groupId ? 1 : 0.55,
-                    padding: 10,
-                  }}
-                >
+                <div key={c.id} className="entity-card" style={{ padding: 10 }}>
                   <div className="title-row">
                     <strong>{c.displayName}</strong>
                     <select
@@ -265,9 +309,16 @@ export default function GroupsPage() {
                   </div>
                 </div>
               ))}
+              {clients.length === 0 && <p className="muted">Nenhum cliente no monitor ainda.</p>}
             </div>
-            <button type="button" className="secondary" style={{ marginTop: 12 }} onClick={() => setSelected(null)}>
-              Fechar
+
+            <button
+              type="button"
+              className="secondary"
+              style={{ marginTop: 16 }}
+              onClick={() => setSelectedId(null)}
+            >
+              Fechar painel
             </button>
           </div>
         )}

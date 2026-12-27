@@ -42,10 +42,18 @@ export async function GET() {
       maxLicensesCreate: true,
       seeAllGroups: true,
       createdAt: true,
+      groupMemberships: {
+        select: { groupId: true, group: { select: { id: true, name: true } } },
+      },
     },
   });
   return NextResponse.json({
-    users: users.map((u) => ({ ...u, isOwner: isOwnerEmail(u.email) })),
+    users: users.map((u) => ({
+      ...u,
+      isOwner: isOwnerEmail(u.email),
+      groupIds: (u.groupMemberships || []).map((m: any) => m.groupId),
+      groups: (u.groupMemberships || []).map((m: any) => m.group),
+    })),
     ownerEmail: OWNER_EMAIL,
   });
 }
@@ -134,6 +142,20 @@ export async function PATCH(req: Request) {
     const strength = isStrongPassword(String(body.password));
     if (!strength.ok) return NextResponse.json({ error: strength.msg }, { status: 400 });
     data.passwordHash = await hashPassword(String(body.password));
+  }
+
+  if (Array.isArray(body.groupIds)) {
+    await prisma.groupMember.deleteMany({ where: { userId: id } });
+    for (const gid of body.groupIds) {
+      if (!gid) continue;
+      try {
+        await prisma.groupMember.create({
+          data: { userId: id, groupId: String(gid) },
+        });
+      } catch (e) {
+        console.error("groupMember create", e);
+      }
+    }
   }
 
   const user = await prisma.adminUser.update({
