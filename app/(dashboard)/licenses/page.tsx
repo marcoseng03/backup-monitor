@@ -3,6 +3,7 @@
 import { RoleGate } from "@/app/components/role-gate";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 type Activation = {
   machineId: string;
@@ -27,6 +28,7 @@ type License = {
 const PAGE_SIZE = 10;
 
 export default function LicensesPage() {
+  const searchParams = useSearchParams();
   const [licenses, setLicenses] = useState<License[]>([]);
   const [bindMachineId, setBindMachineId] = useState("");
   const [bindMachineName, setBindMachineName] = useState("");
@@ -42,7 +44,7 @@ export default function LicensesPage() {
   const [editEmail, setEditEmail] = useState("");
   const [editNote, setEditNote] = useState("");
   const [copyMsg, setCopyMsg] = useState("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(() => searchParams.get("q") || "");
   const [visible, setVisible] = useState(10);
   const [sortBy, setSortBy] = useState("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -65,6 +67,12 @@ export default function LicensesPage() {
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    const qq = searchParams.get("q");
+    if (qq) setQ(qq);
+  }, [searchParams]);
+
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();

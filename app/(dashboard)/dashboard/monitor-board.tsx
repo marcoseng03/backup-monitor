@@ -27,6 +27,7 @@ type ClientRow = {
   sourcesCount: number;
   databasesCount: number;
   license?: { customerName: string; status: string; expiresAt?: string; publicId?: string } | null;
+  group?: { id: string; name: string; color?: string | null } | null;
 };
 
 const PAGE_SIZE = 10;
@@ -541,7 +542,20 @@ O aplicativo precisa estar aberto (App online). O comando e executado no proximo
               </Link>
               <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
                 {c.machineName || "—"}
-                {c.license ? ` · ${c.license.customerName}` : ""}
+                {c.group?.name ? (
+                  <>
+                    {" · "}
+                    <Link href="/groups">{c.group.name}</Link>
+                  </>
+                ) : null}
+                {c.license ? (
+                  <>
+                    {" · "}
+                    <Link href={`/licenses?q=${encodeURIComponent(c.license.publicId || c.license.customerName || "")}`}>
+                      {c.license.customerName}
+                    </Link>
+                  </>
+                ) : null}
               </div>
             </div>
             <span className={`badge ${c.online ? "ok" : "muted"}`}>
